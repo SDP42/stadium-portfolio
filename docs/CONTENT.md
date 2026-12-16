@@ -27,10 +27,22 @@ Each entry has `title`, `tagline` (76–88 characters), `stack` and an optional 
 
 `PROJECT_DOCS` maps every squad and bench title to a PDF in `public/project-docs/`. The check fails if a project has no mapping or the file is missing.
 
+## Themes and search words
+
+Every project needs one theme from `THEMES` in `themeOf`; the scouting desk filters by it. `searchWords` adds terms people look for that the card does not spell out.
+
+## Match tickets (`passes`)
+
+Each ticket has an `id`, `gate`, `name`, `line` and a `plan` of `[route, label]` stops. The check fails if a stop is not a real route.
+
+## Club news (`news`)
+
+Newest first, each with a `date` (YYYY-MM-DD), `title`, `text` and `href`. Adding a newer date brings the unread dot back for returning visitors.
+
 ## Adding a project
 
 1. Add the entry to `squad` or `bench` with the fields above.
-2. Add its PDF to `public/project-docs/` and to `PROJECT_DOCS`.
+2. Add its PDF to `public/project-docs/` and to `PROJECT_DOCS`, and its theme to `themeOf`.
 3. Run `npm run check`, then `npm run dev` to see the card.
 
 ## Everything else

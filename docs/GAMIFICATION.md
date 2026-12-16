@@ -42,6 +42,10 @@ Visitors earn XP for exploring and unlock badges. Progress is kept in the visito
 | 📄 Background check | Open the résumé |
 | 📘 Deep dive | Open a project document |
 | ✍️ Transfer request | Visit the press box |
+| ⭐ On the shortlist | Star a project |
+| ⚖️ Head to head | Compare two starters |
+| 🎬 Full ninety | Watch the highlights to the end |
+| 🎟️ Season ticket | Finish the route on your ticket |
 | 👑 Club legend | Unlock every other badge |
 
 ## Penalty shootout

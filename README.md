@@ -15,7 +15,7 @@ npm run build    # static site in dist/ (Vercel, Netlify or GitHub Pages)
 
 ## Contents
 
-[The tour](#the-tour) · [What makes it feel real](#what-makes-it-feel-real) · [Scout mode](#scout-mode-gamification) · [Editing content](#editing-content) · [Starting XI](#starting-xi) · [On the bench](#on-the-bench) · [Project documents](#project-documents) · [Keyboard](#keyboard) · [Deploy](#deploy) · [Sharing and SEO](#sharing-and-seo) · [Tech stack](#tech-stack) · [Code map](#code-map) · [Documentation](#documentation)
+[The tour](#the-tour) · [What makes it feel real](#what-makes-it-feel-real) · [Finding your way](#finding-your-way) · [Scout mode](#scout-mode-gamification) · [Editing content](#editing-content) · [Starting XI](#starting-xi) · [On the bench](#on-the-bench) · [Project documents](#project-documents) · [Keyboard](#keyboard) · [Deploy](#deploy) · [Sharing and SEO](#sharing-and-seo) · [Tech stack](#tech-stack) · [Code map](#code-map) · [Documentation](#documentation)
 
 ## The tour
 
@@ -31,7 +31,7 @@ npm run build    # static site in dist/ (Vercel, Netlify or GitHub Pages)
 | `#/about` | Players' tunnel | Profile, #17 kit, education (CGPA 9.70 · HSC 87.67% · SSC 93%) |
 | `#/honours` | Centre spot, trophy rises | 5× hackathon, 2× ideathon, JPMC Code for Good, Secretary of DJS NSDC × Infomatrix, roles |
 | `#/skills` | West big screen | Toolkit as match stats |
-| `#/bench` | The dugout | Substitutes: earlier-stage projects |
+| `#/bench`, `#/bench/<name>` | The dugout | Substitutes: earlier-stage projects. A name, such as `#/bench/grip-guild`, opens the list at that project |
 | `#/resume` | West big screen | **Résumé**: the screen shows the CV, with an in-page PDF preview, Download and Open in new tab |
 | `#/contact` | Press box | Email, LinkedIn, GitHub, résumé download, contact form |
 
@@ -47,8 +47,16 @@ Scroll, swipe or use the arrow keys to walk the story (outside → inside → pl
 - **Cinematic camera:** long, damped swooping flights, adaptive quality that keeps motion smooth on slower machines, a speed-based chromatic blur, letterbox bars with a broadcast caption, a stinger wipe between outside and inside, and panels that reveal with a mask wipe.
 - **Sound** (opt-in): crowd ambience, whooshes, the referee's whistle, a goal roar and fireworks. All synthesised with Web Audio, so there are no audio files.
 
+## Finding your way
+- **Match tickets:** first-time visitors at the front door pick a gate (recruiter, engineer, judge or football fan) and get a five-stop route. The next stop stays in the top row. It is asked once, can be skipped or changed, and never appears on shared links.
+- **Scouting desk** (`/` or Cmd/Ctrl+K): search all 22 projects by name, tool, event or topic and filter by theme.
+- **Shortlist:** star any project, then email the list or copy it with links.
+- **Head to head:** compare two starters side by side, with the tools they share highlighted.
+- **Highlights:** a hands-free tour of the XI that ends with the goal. Pause, skip or leave at any time. With stadium sound on, the browser's own voice reads a line for each player.
+- **Club news:** what changed and when, with a dot until it has been read.
+
 ## Scout mode (gamification)
-XP and levels (Academy → Reserves → First team → Captain → Club legend), 18 badges with toasts and a badge cabinet, progress for scouting all 11 projects, and the penalty shootout with your best score. Progress is stored in the visitor's browser.
+XP and levels (Academy → Reserves → First team → Captain → Club legend), 22 badges with toasts and a badge cabinet, progress for scouting all 11 projects, and the penalty shootout with your best score. Progress is stored in the visitor's browser.
 
 ## Editing content
 The résumé PDF is [`public/resume/Swayam_Panchal_Resume.pdf`](public/resume/Swayam_Panchal_Resume.pdf); replace that file to update it. Everything else lives in [`src/data.js`](src/data.js): `profile`, the starting XI (`squad`, with `captain: true` on the featured project), `bench`, `education`, `honours`, `roles`, `interests` and `skills`. Add a phone number and set `showPhone: true` to list it on the contact page. The full rules, and how to add a project, are in [docs/CONTENT.md](docs/CONTENT.md).
@@ -96,7 +104,8 @@ Every project has a detailed PDF in [`public/project-docs`](public/project-docs)
 | Key | Does |
 |---|---|
 | Scroll, arrow keys, Page Up/Down | Walk the story: outside, inside, players 1 to 11, goal |
-| Esc | Zoom out one level, close the menu or the badge cabinet |
+| `/` or Cmd/Ctrl+K | Open the scouting desk |
+| Esc | Zoom out one level, or close the desk, menu, badge cabinet or highlights |
 | Space | Shoot in the penalty shootout |
 | Tab | Every zone, link and button is reachable; a skip link jumps to the projects |
 
@@ -129,7 +138,7 @@ A browser with WebGL 2: current Chrome, Edge, Firefox or Safari on desktop or ph
 
 ## Privacy
 
-Vercel Web Analytics counts visits without cookies. Scout-mode progress and the time-of-day and weather choices stay in the visitor's own browser storage. The contact form opens the visitor's mail app; nothing is sent to a server. The résumé PDF includes contact details.
+Vercel Web Analytics counts visits without cookies. Scout-mode progress, the match ticket, the shortlist and the time-of-day and weather choices stay in the visitor's own browser storage. The contact form opens the visitor's mail app; nothing is sent to a server. The résumé PDF includes contact details.
 
 ## Code map
 | File | Role |
@@ -138,8 +147,11 @@ Vercel Web Analytics counts visits without cookies. Scout-mode progress and the 
 | `src/match.js` | Articulated players, team movement, ball physics, penalties |
 | `src/main.js` | Routing, camera shot per view, UI, input, tour, goal, shootout |
 | `src/game.js` | XP, levels, badges, toasts |
+| `src/desk.js` | Scouting desk (search, shortlist, head to head, club news) and match tickets |
+| `src/reel.js` | Highlights tour and commentary |
+| `src/visitor.js` | Ticket, route progress, shortlist and read news, in the visitor's browser |
 | `src/audio.js` | Synthesised stadium sound |
-| `src/style.css` | Interface |
+| `src/style.css`, `src/desk.css` | Interface |
 | `src/data.js` | All content and project-document links |
 | `scripts/check-data.mjs` | Content checks run by `npm run check` and CI |
 | `public/` | Résumé, project documents, share image, favicon, manifest, robots and sitemap |

@@ -3,6 +3,8 @@
 The 3D stadium is the centrepiece, but every piece of content is real HTML and reachable without it.
 
 - **Keyboard:** every zone, link and button is focusable, with a visible focus ring. Arrow keys and Page Up/Down walk the tour, Esc zooms out or closes the menu and badge cabinet, and Space shoots in the shootout.
+- **Dialogs:** the scouting desk and match tickets are native modal dialogs, so focus stays inside, Esc closes them and focus returns to where it was. Desk tabs move with the left and right arrows, and search results with up and down.
+- **Highlights:** the tour only starts on request and can be paused at any time.
 - **Skip link:** the first Tab stop jumps straight to the projects.
 - **Semantics:** the active nav item carries `aria-current="page"`, panels are labelled sections, the scene card is a polite live region and the penalty result is assertive.
 - **Titles:** each view sets its own document title, such as `MIRAGE · Swayam Panchal`.
