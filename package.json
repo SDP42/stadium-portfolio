@@ -1,7 +1,7 @@
 {
   "name": "swayam-portfolio",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "SDP42 FC: Swayam Panchal's walk-in 3D football-stadium portfolio (three.js)",
   "author": "Swayam Devendra Panchal",
   "homepage": "https://stadium-portfolio.vercel.app",

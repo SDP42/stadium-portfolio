@@ -29,7 +29,7 @@ npm run build    # static site in dist/ (Vercel, Netlify or GitHub Pages)
 | `#/goal` | Behind the striker | Shot, net bulge, confetti, fireworks, scoreboard flips to 1–0 |
 | `#/penalty` | Penalty spot | **Shootout mini-game** against the BUGS FC keeper |
 | `#/about` | Players' tunnel | Profile, #17 kit, education (CGPA 9.70 · HSC 87.67% · SSC 93%) |
-| `#/honours` | Centre spot, trophy rises | 5× hackathon, 2× ideathon, JPMC Code for Good, Secretary of DJS NSDC × Infomatrix, roles |
+| `#/honours` | Centre spot, trophy rises | **The trophy room**: eight podiums with photos, a filter and a viewer, then JPMC Code for Good, Secretary of DJS NSDC × Infomatrix, roles |
 | `#/skills` | West big screen | Toolkit as match stats |
 | `#/bench`, `#/bench/<name>` | The dugout | Substitutes: earlier-stage projects. A name, such as `#/bench/grip-guild`, opens the list at that project |
 | `#/resume` | West big screen | **Résumé**: the screen shows the CV, with an in-page PDF preview, Download and Open in new tab |
@@ -148,13 +148,14 @@ Vercel Web Analytics counts visits without cookies. Scout-mode progress, the mat
 | `src/main.js` | Routing, camera shot per view, UI, input, tour, goal, shootout |
 | `src/game.js` | XP, levels, badges, toasts |
 | `src/desk.js` | Scouting desk (search, shortlist, head to head, club news) and match tickets |
+| `src/trophies.js` | Trophy room wall, photo viewer and the honour line on project cards |
 | `src/reel.js` | Highlights tour and commentary |
 | `src/visitor.js` | Ticket, route progress, shortlist and read news, in the visitor's browser |
 | `src/audio.js` | Synthesised stadium sound |
 | `src/style.css`, `src/desk.css` | Interface |
 | `src/data.js` | All content and project-document links |
 | `scripts/check-data.mjs` | Content checks run by `npm run check` and CI |
-| `public/` | Résumé, project documents, share image, favicon, manifest, robots and sitemap |
+| `public/` | Résumé, podium photos, project documents, share image, favicon, manifest, robots and sitemap |
 | `vercel.json`, `vite.config.js` | Hosting headers and build chunks |
 
 Built with [three.js](https://threejs.org) (MIT) and [GSAP](https://gsap.com) on [Vite](https://vitejs.dev) (MIT), with [Vercel Web Analytics](https://vercel.com/docs/analytics). Fonts: Archivo, Inter and JetBrains Mono from Google Fonts (SIL Open Font License). The stadium is an original model inspired by the Etihad Stadium's architecture and carries no club badges or sponsor names. Respects `prefers-reduced-motion`; phones get bottom-sheet panels and a lighter scene.

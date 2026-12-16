@@ -1,6 +1,6 @@
 # Architecture
 
-The site is a static Vite app: one HTML page, nine ES modules and two stylesheets. There is no server-side code; everything runs in the browser, and the build in `dist/` can be hosted on any static host.
+The site is a static Vite app: one HTML page, ten ES modules and two stylesheets. There is no server-side code; everything runs in the browser, and the build in `dist/` can be hosted on any static host.
 
 ## Modules
 
@@ -11,6 +11,7 @@ The site is a static Vite app: one HTML page, nine ES modules and two stylesheet
 | `src/match.js` | `Match` class: articulated players, team movement, ball physics, celebrations and penalties |
 | `src/game.js` | Scout mode: XP, levels, badges and toasts |
 | `src/desk.js` | Scouting desk dialog (search, shortlist, head to head, club news) and the match-ticket picker |
+| `src/trophies.js` | Trophy room wall and filter, photo viewer, and the honour line on project cards |
 | `src/reel.js` | Highlights: a timed tour that replaces the route for each player, so Back leaves it in one step |
 | `src/visitor.js` | The visitor's ticket, route progress, shortlist and read news (`localStorage`, key `sdp42fc.visitor.v1`) |
 | `src/audio.js` | `StadiumAudio`: crowd, whistle, whooshes, roar and rain, synthesised with Web Audio |

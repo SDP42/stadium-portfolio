@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0 · December 2026
+- Trophy room: eight podiums with Team Outliers, each with its photo, result and what was built. Filter by hackathon or ideathon, and step through the photos with the arrow keys.
+- MIRAGE and Stratify show the podium they earned on their own cards.
+- Ideathon podiums updated to four.
+
 ## 1.8.0 · December 2026
 - Match tickets: visitors pick a gate and follow a five-stop route made for them.
 - Scouting desk: search and filter all 22 projects, keep a shortlist to email or copy, compare two starters and read club news.

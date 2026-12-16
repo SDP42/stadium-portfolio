@@ -39,6 +39,10 @@ Each ticket has an `id`, `gate`, `name`, `line` and a `plan` of `[route, label]`
 
 Newest first, each with a `date` (YYYY-MM-DD), `title`, `text` and `href`. Adding a newer date brings the unread dot back for returning visitors.
 
+## Trophy room (`wins`)
+
+Newest first. Each win has an `id`, `kind` (Hackathon or Ideathon), `place` (1 to 3), `result`, `title`, `host`, `when`, `text`, `alt` and `focus` (which part of the photo the thumbnail keeps), plus optional `prize`, `built`, and either `project` (a title in this portfolio) or `code` (a link). Put the photo in `public/wins/` as `<id>.webp` (up to 1600 px) and `<id>-small.webp` (up to 720 px wide). Blur ID cards and anything else private first.
+
 ## Adding a project
 
 1. Add the entry to `squad` or `bench` with the fields above.
