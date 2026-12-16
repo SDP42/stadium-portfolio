@@ -8,6 +8,7 @@ import { StadiumAudio } from './audio.js';
 import { Scout, BADGES, LEVELS, toast } from './game.js';
 import { visitor } from './visitor.js';
 import { createDesk, createTickets, starButton } from './desk.js';
+import { createTrophies, honourLine } from './trophies.js';
 import { createReel } from './reel.js';
 import { allProjects, slugOf, profile, squad, bench, skills, education, honours, roles, interests, projectDoc } from './data.js';
 
@@ -38,7 +39,7 @@ function fillContent() {
     `<a href="#/squad/${p.no}" data-link style="--x:${(p.at[0] + 52.5) / 105};--y:${(p.at[1] + 34) / 68}" aria-label="#${p.no} ${p.title}"><span>${p.no}</span></a>`
   ).join('') + '<i class="f-goal"></i><i class="f-mid"></i>';
 
-  $('#stats').innerHTML = [['9.70', 'CGPA / 10'], ['5×', 'Hackathon wins'], ['2×', 'Ideathon wins'], [`${profile.repos}`, 'Public repos']]
+  $('#stats').innerHTML = [['9.70', 'CGPA / 10'], ['5×', 'Hackathon wins'], ['4×', 'Ideathon podiums'], [`${profile.repos}`, 'Public repos']]
     .map(([v, l]) => `<div class="stat"><b data-count="${v}">${v}</b><span class="mono">${l}</span></div>`).join('');
   $('#skills').innerHTML = skills.map((s, i) => `
     <div class="skill" style="--i:${i}"><h4 class="mono">${s.k}</h4><div class="chips">${s.v.map((x) => `<span>${x}</span>`).join('')}</div></div>`).join('');
@@ -64,6 +65,7 @@ function fillContent() {
       <div class="sub-body">
         <div class="sub-top"><h4>${b.title}</h4>${starButton({ slug, title: b.title })}</div>
         <p>${b.tagline}</p>
+        ${honourLine(b.title)}
         <div class="chips sm">${b.stack.map((s) => `<span>${s}</span>`).join('')}</div>
         <div class="sub-links">
           ${doc ? `<a class="sub-doc mono" href="${doc}" target="_blank" rel="noopener" data-doc>Read doc ↗</a><a class="sub-doc mono" href="${doc}" download data-doc>Download PDF ↓</a>` : ''}
@@ -88,7 +90,7 @@ function fillContent() {
     location.href = `mailto:${profile.email}?subject=${encodeURIComponent('Hello from your portfolio · ' + f.get('name'))}&body=${encodeURIComponent(body)}`;
   });
 
-  const items = ['SDP42 FC take the field', 'CGPA 9.70 / 10', '5× hackathon winner', '2× ideathon winner', 'JPMC Code for Good',
+  const items = ['SDP42 FC take the field', 'CGPA 9.70 / 10', '5× hackathon winner', '4× ideathon podiums', "Two podiums in one weekend at IIT Bombay's E-Summit '26", 'JPMC Code for Good',
     'Secretary · DJS NSDC × Infomatrix', 'MIRAGE: 41/42 laundered voice deepfakes caught', 'Learnova: 700+ tests',
     'Elevate 1.0: 700+ registrations', 'OpsDesk: 472 commits', 'VyaparAI: 582 commits, 664 tests', `${allProjects.length} project documents to read or download`, 'MERIDIAN: sixteen agents, five defence layers', 'Transfer window: OPEN', 'Penalty shootout: can you beat the BUGS FC keeper?', 'Scout all 11 to unlock the full report'];
   const row = items.map((t) => `<span>${t}</span><i>◆</i>`).join('');
@@ -113,6 +115,7 @@ function renderCard(i) {
       ${starButton({ slug: slugOf(p.title), title: p.title })}
     </div>
     <p class="card-tag">${p.tagline}</p>
+    ${honourLine(p.title)}
     <div class="card-links">
       <button class="btn btn-ghost share-btn" type="button" data-share="${p.no}">Share <span>↗</span></button>
       <a class="btn btn-primary" href="${p.repo}" target="_blank" rel="noopener">View on GitHub <span>↗</span></a>
@@ -199,7 +202,7 @@ const VIEWS = {
   goal:    { shot: () => ({ pos: [40, 6, -22], target: [52.5, 1.5, 1] }), fov: 40, shell: ['#d4ff3a', '#62c8ff', 1], parent: 'stadium', crumb: 'Final third' },
   skills:  { shot: () => frame([-26, 20, 6], [-80, 33, 0], 'right', 0.2), fov: 44, shell: ['#62c8ff', '#b8ecff', 0.6], parent: 'stadium', crumb: 'The big screen · Skills' },
   about:   { shot: () => frame([5, 4.5, 26], [0, 2.6, 44.5], 'left', 0.18), fov: 46, shell: ['#b8ecff', '#ffffff', 0.3], parent: 'stadium', crumb: "Players' tunnel · About" },
-  honours: { shot: () => frame([8, 3.2, 8], [0, 2.4, 0], 'left', 0.2), fov: 44, shell: ['#f3c75a', '#62c8ff', 1], parent: 'stadium', crumb: 'Centre spot · Honours' },
+  honours: { shot: () => frame([8, 3.2, 8], [0, 2.4, 0], 'left', 0.2), fov: 44, shell: ['#f3c75a', '#62c8ff', 1], parent: 'stadium', crumb: 'Centre spot · Trophy room' },
   bench:   { shot: () => frame([24, 5, 29], [12, 1.5, 42.5], 'left', 0.2), fov: 46, shell: ['#62c8ff', '#d4ff3a', 0.4], parent: 'stadium', crumb: 'The dugout · Bench' },
   resume:  { shot: () => frame([-40, 22, 4], [-80, 33, 0], 'right', 0.26), fov: 42, shell: ['#62c8ff', '#ffffff', 0.4], parent: 'stadium', crumb: 'Big screen · Résumé' },
   penalty: { shot: () => ({ pos: [33.2, 2.5, 0], target: [52.5, 1.3, 0] }), fov: 38, shell: ['#62c8ff', '#d4ff3a', 1], parent: 'stadium', crumb: 'Penalty spot · Shootout' },
@@ -216,7 +219,7 @@ const SCENES = {
   goal: ['Final third', 'The striker shoots. Watch the net.'],
   skills: ['West big screen', 'The toolkit, shown as match stats.'],
   about: ["Players' tunnel", 'Where every match starts. Profile and education.'],
-  honours: ['Centre spot', 'The trophy rises: hackathon wins, leadership and roles.'],
+  honours: ['Centre spot', 'The trophy rises: every podium, with photos, then leadership and roles.'],
   bench: ['The dugout', 'Substitutes: earlier-stage projects warming up.'],
   contact: ['Press box', 'The transfer window is open. Get in touch.'],
   resume: ['The contract', 'The big screen switches to the résumé. Download it or read it here.'],
@@ -238,7 +241,7 @@ function showScene(view) {
 
 const HOTSPOTS = [
   { view: 'squad', href: '#/squad', title: 'The Pitch', sub: 'Projects · Starting XI', at: () => new THREE.Vector3(-26, 1, -12) },
-  { view: 'honours', href: '#/honours', title: 'Centre Spot', sub: 'Honours & roles', at: () => new THREE.Vector3(0, 1.5, 0) },
+  { view: 'honours', href: '#/honours', title: 'Centre Spot', sub: 'Trophy room & roles', at: () => new THREE.Vector3(0, 1.5, 0) },
   { view: 'about', href: '#/about', title: "Players' Tunnel", sub: 'About & education', at: () => stadium.anchors.about },
   { view: 'skills', href: '#/skills', title: 'Big Screen', sub: 'Skills & stats', at: () => stadium.anchors.skills },
   { view: 'bench', href: '#/bench', title: 'The Dugout', sub: 'More projects', at: () => stadium.anchors.bench },
@@ -266,6 +269,7 @@ if (stadium) stadium.onFirework = () => audio.boom();
 let busy = false;
 const desk = createDesk({ scout });
 const tickets = createTickets({ onChoose: (pass) => { renderPlan(); navigate(pass.plan[0][0]); } });
+createTrophies();
 const reel = createReel({ audio, onFinish: () => scout.award('highlights') });
 $('#ticketBtn').addEventListener('click', () => tickets.open());
 document.addEventListener('click', (e) => {

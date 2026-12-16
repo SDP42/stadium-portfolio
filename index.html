@@ -220,10 +220,13 @@
   </section>
 
   <!-- HONOURS -->
-  <section class="view panel panel-right" data-view="honours" aria-label="Honours and roles">
+  <section class="view panel panel-right panel-wide" data-view="honours" aria-label="Trophy room and roles">
     <div class="panel-inner">
-      <p class="eyebrow mono">CENTRE SPOT · TROPHY CABINET</p>
-      <h2 class="h2">Honours <em>&amp; roles</em></h2>
+      <p class="eyebrow mono">CENTRE SPOT</p>
+      <h2 class="h2">The trophy <em>room</em></h2>
+      <p class="lede" id="winSum"></p>
+      <div class="dk-themes" id="winFilter" role="group" aria-label="Filter podiums"></div>
+      <ul class="win-wall" id="winWall"></ul>
       <div class="honours" id="honoursList"></div>
       <h3 class="h4">Captain's armband <span class="mono small">committees · work · mentoring</span></h3>
       <ol class="roles" id="rolesList"></ol>
@@ -327,6 +330,20 @@
     <p class="lede">Pick a ticket and I'll suggest a route. You can still wander anywhere.</p>
     <div class="ticket-list" id="ticketList"></div>
     <button type="button" class="ticket-skip" id="ticketSkip">No ticket, I'll wander</button>
+  </dialog>
+
+  <!-- Trophy room photo viewer -->
+  <dialog class="win-box" id="winBox" aria-label="Podium photo">
+    <div class="win-stage"><img id="winPhoto" alt="" /></div>
+    <div class="win-side">
+      <div id="winBody" aria-live="polite"></div>
+      <div class="win-nav">
+        <button type="button" class="btn btn-ghost" id="winPrev">Previous</button>
+        <button type="button" class="btn btn-ghost" id="winNext">Next</button>
+        <span class="mono small" id="winAt"></span>
+      </div>
+    </div>
+    <button type="button" class="cab-close" id="winClose" aria-label="Close">×</button>
   </dialog>
 
   <!-- Scouting desk: search, shortlist, head to head, club news -->

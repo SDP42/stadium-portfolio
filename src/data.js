@@ -21,9 +21,31 @@ export const education = [
 ];
 
 export const honours = [
-  { big: '5×', label: 'Hackathon winner', note: 'Working AI, data and full-stack products built against the clock.' },
-  { big: '2×', label: 'Ideathon winner', note: 'Problem framing and solution design that won the room.' },
+  { big: '5×', label: 'Hackathon podiums', note: 'Three first places and two thirds, all with Team Outliers.' },
+  { big: '4×', label: 'Ideathon podiums', note: 'Two of them in one weekend at IIT Bombay.' },
   { big: 'JPMC', label: 'Code for Good', note: 'J.P. Morgan Chase & Co. hackathon building tech for non-profits.' },
+];
+
+// The trophy room, newest first. `place` is 1, 2 or 3; photos live in public/wins as
+// <id>.webp and <id>-small.webp. `project` links a win to its card; `code` is for
+// team builds that are not in this portfolio. `focus` keeps faces in the thumbnail.
+export const wins = [
+  { id: 'maruti', kind: 'Ideathon', place: 2, result: '1st runner-up', title: 'Maruti Suzuki Innovation Hackathon', host: 'E-Cell, IIT Bombay', when: "E-Summit '26", prize: 75000, built: 'SuRaksha Mesh', code: 'https://github.com/vizsh/suraksha',
+    text: 'Cars and phones already on the road share what they see, so a driver is warned about a hazard before it is in view.', alt: "Team Outliers on stage at IIT Bombay with the Maruti Suzuki Innovation Hackathon cheque", focus: '42% 70%' },
+  { id: 'cnl', kind: 'Ideathon', place: 2, result: '1st runner-up', title: 'CNL Ideathon', host: 'E-Cell, IIT Bombay', when: "E-Summit '26", prize: 75000, built: 'One Shipment', code: 'https://github.com/vizsh/OneShipment',
+    text: 'One live record for everyone on an Indian export, with the documents checked before they are filed.', alt: 'Three members of Team Outliers with their cheque at the IIT Bombay main gate', focus: '40% 60%' },
+  { id: 'd3coy', kind: 'Hackathon', place: 1, result: '1st place', title: 'D3COY 1.0', host: 'DJS ISACA, DJSCE', when: '1 November 2026', prize: 25000, built: 'MIRAGE', project: 'MIRAGE',
+    text: 'The captain of this team: it checks a suspicious call, voice note or message and says whether it is safe to act on.', alt: 'Team Outliers holding the D3COY 1.0 winner cheque', focus: '50% 52%' },
+  { id: 'craftverse', kind: 'Hackathon', place: 3, result: '3rd place', title: 'Craftverse 2026', host: 'PCCOER, Pune', when: '6 October 2026', prize: 10000,
+    text: 'A podium away from home, at Pimpri Chinchwad College of Engineering and Research in Pune.', alt: 'Three members of Team Outliers on stage with the Craftverse 2026 cheque', focus: '50% 40%' },
+  { id: 'zenith', kind: 'Hackathon', place: 1, result: '1st place', title: 'Zenith 1.0', host: 'Sathaye College, Mumbai', when: 'August 2026', prize: 15000, built: 'Nexus Campus', code: 'https://github.com/vizsh/zenith_1',
+    text: 'A 3D digital twin of a college campus, with AI agents watching its energy, crowds, labs and queues.', alt: 'Team Outliers on stage receiving the Zenith Hackathon 2026 winner cheque', focus: '45% 60%' },
+  { id: 'plannerd', kind: 'Ideathon', place: 2, result: 'Runner-up', title: 'Plannerd 6.0', host: 'DJSCE E-Cell', when: 'E-Summit 2K26', prize: 20000,
+    text: "A home podium, at our own college's entrepreneurship summit.", alt: 'Team Outliers receiving the Plannerd 6.0 runner-up cheque at DJSCE', focus: '52% 45%' },
+  { id: 'techtatva', kind: 'Hackathon', place: 1, result: '1st place', title: 'Tech Tatva', host: 'NMFC College of Commerce & Science', when: 'Second year',
+    text: 'Five of us, five gold medals.', alt: 'Five members of Team Outliers wearing medals and holding Tech Tatva certificates', focus: '50% 58%' },
+  { id: 'commit', kind: 'Hackathon', place: 3, result: '3rd place', title: 'Commit 1.0', host: 'MPSTME, Mumbai', when: 'Second year', built: 'Stratify', project: 'Stratify',
+    text: 'Algorithmic trading for people who do not write code: build a strategy, then test it on history.', alt: 'Three members of Team Outliers holding the Commit 1.0 trophy', focus: '55% 60%' },
 ];
 
 export const roles = [
@@ -296,17 +318,18 @@ export const allProjects = [
 // Match tickets: each visitor type gets a short route through the stadium.
 export const passes = [
   { id: 'recruiter', gate: 'A', name: 'Recruiter', line: 'The best work, the résumé, then a chat.', plan: [
-    ['#/squad/9', 'Meet the captain, MIRAGE'], ['#/squad/11', 'VyaparAI, the biggest build'], ['#/honours', 'Honours and roles'], ['#/resume', 'Read the résumé'], ['#/contact', 'Get in touch']] },
+    ['#/squad/9', 'Meet the captain, MIRAGE'], ['#/squad/11', 'VyaparAI, the biggest build'], ['#/honours', 'The trophy room'], ['#/resume', 'Read the résumé'], ['#/contact', 'Get in touch']] },
   { id: 'engineer', gate: 'B', name: 'Engineer', line: 'Architecture, tests and the stack.', plan: [
     ['#/squad/10', 'OpsDesk: explainable engines'], ['#/squad/11', 'VyaparAI: 664 tests'], ['#/squad/5', 'DataPilot: typed contracts'], ['#/squad/8', 'Learnova V2: 700+ tests'], ['#/skills', 'The full toolkit']] },
   { id: 'judge', gate: 'C', name: 'Judge', line: 'Hackathon builds and what they proved.', plan: [
-    ['#/squad/9', 'MIRAGE, built for D3COY'], ['#/squad/4', 'OHMEN, built for D3COY'], ['#/squad/2', 'NAMASTE, built for SIH'], ['#/squad/10', 'OpsDesk, built for TBO'], ['#/honours', 'Honours and roles']] },
+    ['#/squad/9', 'MIRAGE, winner at D3COY'], ['#/squad/4', 'OHMEN, built for D3COY'], ['#/squad/2', 'NAMASTE, built for SIH'], ['#/squad/10', 'OpsDesk, built for TBO'], ['#/honours', 'The trophy room']] },
   { id: 'fan', gate: 'D', name: 'Football fan', line: 'Walk in, look around, take a penalty.', plan: [
     ['#/stadium', 'Step inside the arena'], ['#/squad', 'See the 4-3-3'], ['#/bench/worldcupai-2026', 'Who wins the World Cup?'], ['#/penalty', 'Beat the keeper'], ['#/goal', 'Watch the winner']] },
 ];
 
 // Club news, newest first. The desk shows a dot until a visitor has read the latest item.
 export const news = [
+  { date: '2026-12-16', title: 'The trophy room opens', text: "Eight podiums, with photos, including two in one weekend at IIT Bombay's E-Summit '26.", href: '#/honours' },
   { date: '2026-12-16', title: 'The scouting desk is open', text: 'Search all 22 projects, keep a shortlist, compare two starters, or sit back and watch the highlights.', href: '#/squad' },
   { date: '2026-11-25', title: 'VyaparAI signs at left wing', text: 'Decision support for small shops: 582 commits, 664 tests and a shirt in the Starting XI.', href: '#/squad/11' },
   { date: '2026-11-25', title: 'Grip Guild joins the bench', text: "Team Outliers' build for the Eurogrip TORQ Challenge 4.0, with a live site.", href: '#/bench/grip-guild' },

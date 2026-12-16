@@ -1,6 +1,6 @@
 // Checks src/data.js before every build: required fields, matching description lengths
 // (the site's cards are designed around them) and a project document for every project.
-import { squad, bench, projectDoc, THEMES, allProjects, passes, news } from '../src/data.js';
+import { squad, bench, projectDoc, THEMES, allProjects, passes, news, wins } from '../src/data.js';
 import { existsSync } from 'node:fs';
 
 const errors = [];
@@ -27,6 +27,13 @@ passes.forEach((v) => v.plan.forEach(([href]) => { if (!routes.has(href)) errors
 news.forEach((n, i) => {
   if (!routes.has(n.href)) errors.push(`News "${n.title}": ${n.href} is not a route`);
   if (Number.isNaN(Date.parse(n.date)) || (i && n.date > news[i - 1].date)) errors.push(`News "${n.title}": dates must be valid and newest first`);
+});
+
+if (new Set(wins.map((w) => w.id)).size !== wins.length) errors.push('Win ids must be unique');
+wins.forEach((w) => {
+  if (![1, 2, 3].includes(w.place) || !['Hackathon', 'Ideathon'].includes(w.kind) || !w.alt) errors.push(`${w.title}: needs a place from 1 to 3, a kind and alt text`);
+  if (w.project && !allProjects.some((p) => p.title === w.project)) errors.push(`${w.title}: no project called ${w.project}`);
+  [`${w.id}.webp`, `${w.id}-small.webp`].forEach((f) => { if (!existsSync(new URL(`../public/wins/${f}`, import.meta.url))) errors.push(`${w.title}: public/wins/${f} is missing`); });
 });
 
 if (errors.length) { console.error('data check failed:\n  ' + errors.join('\n  ')); process.exit(1); }
