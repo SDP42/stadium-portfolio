@@ -3,91 +3,15 @@
 // penalty shootout mini-game.
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeFigure, bodyMat, FIGURE_SCALE } from './people.js';
 
 const TAU = Math.PI * 2;
-const BALL_R = 0.45;
+export const BALL_R = 0.27;
 const UP = new THREE.Vector3(0, 1, 0);
 
-function canvasTex(w, h, draw) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-const SKINS = ['#e9bf98', '#b97f55', '#8a5a3c', '#d9a77f', '#f1cfae', '#6e4630'];
-const shared = {};
-function geo(key, make) { return (shared[key] ||= make()); }
-
-// An articulated footballer: 10 meshes, sharing geometry and one vertex-colour
-// material wherever possible. Forward is +z in the figure's local space.
-const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-const cache = new Map();
-const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
-function paint(g, hex) {
-  const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3);
-  for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-  return g;
-}
-const cap = (r, l, y, z = 0) => new THREE.CapsuleGeometry(r, l, 3, 8).translate(0, y, z);
-const HAIRS = ['#1a120c', '#3a2616', '#0d0d0f', '#6b4a24'];
-
-function makeFigure({ base, trim, number, shortsCol = '#f4f7fb', socksCol = base, skinCol, hairCol = HAIRS[0], gloves, gold }) {
-  const shirt = cached(`shirt|${base}|${trim}|${number}`, () => new THREE.MeshLambertMaterial({
-    map: canvasTex(128, 128, (x, w, h) => {
-      x.fillStyle = base; x.fillRect(0, 0, w, h);
-      x.fillStyle = trim; for (let i = 0; i < 6; i++) x.fillRect(i * 22 + 4, 0, 3, h);
-      if (number != null) {
-        x.fillStyle = '#ffffff'; x.font = '900 56px Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillText(number, w * 0.75, h * 0.5);
-      }
-    }),
-    emissive: base, emissiveIntensity: 0,
-  }));
-  const thighG = cached(`thigh|${shortsCol}`, () => paint(cap(0.1, 0.24, -0.17), shortsCol));
-  const shinG = cached(`shin|${socksCol}|${skinCol}`, () => mergeGeometries([
-    paint(cap(0.075, 0.08, -0.02), skinCol),
-    paint(cap(0.072, 0.3, -0.24), socksCol),
-    paint(new THREE.BoxGeometry(0.11, 0.08, 0.27).translate(0, -0.47, 0.05), '#111'),
-  ]));
-  const upperG = cached(`upper|${base}`, () => paint(cap(0.065, 0.2, -0.13), base));
-  const bandG = cached(`band|${base}`, () => mergeGeometries([paint(cap(0.065, 0.2, -0.13), base), paint(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 8).translate(0, -0.1, 0), '#ffffff')]));
-  const foreG = cached(`fore|${gloves || skinCol}`, () => paint(cap(0.055, 0.22, -0.14), gloves || skinCol));
-  const coreG = cached(`core|${shortsCol}|${skinCol}|${hairCol}`, () => mergeGeometries([
-    paint(new THREE.CylinderGeometry(0.2, 0.2, 0.18, 12), shortsCol),
-    paint(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8).translate(0, 0.71, 0), skinCol),
-    paint(new THREE.SphereGeometry(0.13, 14, 10).translate(0, 0.87, 0), skinCol),
-    paint(new THREE.SphereGeometry(0.135, 14, 6, 0, TAU, 0, Math.PI * 0.5).rotateX(-0.25).translate(0, 0.9, -0.01), hairCol),
-  ]));
-  const torsoG = geo('torso', () => new THREE.CylinderGeometry(0.21, 0.19, 0.6, 14));
-
-  const add = (g, m, parent, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
-  const root = new THREE.Group();          // world position + heading
-  const body = new THREE.Group();          // lean / dive
-  root.add(body);
-  const pelvis = new THREE.Group(); pelvis.position.y = 0.95; body.add(pelvis);
-  const legs = [-1, 1].map((s) => {
-    const hip = new THREE.Group(); hip.position.set(0.11 * s, 0, 0); pelvis.add(hip);
-    add(thighG, vcMat, hip);
-    const knee = add(shinG, vcMat, hip, 0, -0.43, 0);
-    return { hip, knee };
-  });
-  add(coreG, vcMat, pelvis);
-  add(torsoG, shirt, pelvis, 0, 0.36, 0).scale.z = 0.72;
-  const arms = [-1, 1].map((s, i) => {
-    const sh = new THREE.Group(); sh.position.set(0.28 * s, 0.6, 0); pelvis.add(sh);
-    add(gold && i === 0 ? bandG : upperG, vcMat, sh);
-    const el = add(foreG, vcMat, sh, 0, -0.29, 0);
-    sh.rotation.z = 0.12 * s;
-    return { sh, el };
-  });
-  root.scale.setScalar(1.45);
-  return { root, body, pelvis, legs, arms, shirt };
-}
+const damp = (rate, dt) => 1 - Math.exp(-rate * dt); // the same feel at any frame rate
+const mix = (a, b, k) => a + (b - a) * k;
+const smooth = (x, a, b) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 export class Match {
   constructor(stadium, squad) {
@@ -96,40 +20,36 @@ export class Match {
     this.agents = [];
     this.players = [];
     this.time = 0;
+    bodyMat.envMap = stadium.envTex; bodyMat.envMapIntensity = 0.35;
 
     // our XI (sky blue; the captain in gold; keeper in charcoal)
     squad.forEach((p, i) => {
       const gold = !!p.captain, keeper = p.pos === 'GK';
-      const base = gold ? '#f3c75a' : keeper ? '#1d2230' : '#5cc3ff';
-      const f = makeFigure({ base, trim: gold ? '#e3b23f' : keeper ? '#2a3142' : '#4fb2ee', number: p.no, socksCol: base, skinCol: SKINS[i % SKINS.length], hairCol: HAIRS[i % HAIRS.length], gloves: keeper ? '#d4ff3a' : null, gold });
+      const base = gold ? '#e0ab35' : keeper ? '#1d2230' : '#3d9fe0';
+      const f = makeFigure({ base, trim: gold ? '#cf9a28' : keeper ? '#2a3142' : '#3291d3', number: p.no, socksCol: base, skin: i, look: i, gloves: keeper ? '#d4ff3a' : null, gold });
       const a = this.addAgent(f, p.at, 'home', i);
       a.data = p;
       a.keeper = p.pos === 'GK';
       this.players.push(a);
     });
 
-    // the rival XI and the referee (desktop only: they cost draw calls)
-    if (!stadium.mobile) {
+    // the rival XI and the referee. Phones get a keeper and three defenders: enough for a game
+    {
       squad.forEach((p, i) => {
         const keeper = p.pos === 'GK';
+        if (stadium.mobile && !['GK', 'CB', 'CDM'].includes(p.pos)) return;
         const base = keeper ? '#39ff88' : '#c8102e';
-        const f = makeFigure({ base, trim: keeper ? '#2bd86f' : '#a00d24', number: null, shortsCol: '#15171c', socksCol: keeper ? '#39ff88' : '#c8102e', skinCol: SKINS[(i + 3) % SKINS.length], gloves: keeper ? '#ffffff' : null });
+        const f = makeFigure({ base, trim: keeper ? '#2bd86f' : '#a00d24', number: null, shortsCol: '#15171c', socksCol: keeper ? '#39ff88' : '#c8102e', skin: i + 3, look: i * 3 + 2, gloves: keeper ? '#ffffff' : null });
         const a = this.addAgent(f, [-p.at[0] * 0.92, -p.at[1] * 0.9 + (i % 2 ? 2 : -2)], 'away', i);
         if (keeper) { this.awayKeeper = a; a.keeper = true; }
       });
-      const rf = makeFigure({ base: '#101216', trim: '#f2d22e', shortsCol: '#101216', socksCol: '#101216', skinCol: SKINS[1] });
+      if (!stadium.mobile) {
+      const rf = makeFigure({ base: '#101216', trim: '#f2d22e', shortsCol: '#101216', socksCol: '#101216', skin: 1, look: 4 });
       this.ref = this.addAgent(rf, [-6, 14], 'ref', 0);
+      }
     }
 
-    // soft ground shadows: one instanced draw instead of a shadow-map pass
-    this.blobs = new THREE.InstancedMesh(
-      new THREE.CircleGeometry(0.85, 14).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false }),
-      this.agents.length
-    );
-    this.blobs.frustumCulled = false;
-    stadium.scene.add(this.blobs);
-    this.blobM = new THREE.Matrix4();
+    this.buildShadows(stadium);
 
     this.owner = null;      // agent with the ball at their feet
     this.juggler = null;    // active player doing keepy-uppies
@@ -137,7 +57,62 @@ export class Match {
     // scratch vectors reused every frame (no garbage, no GC stutter)
     this._prev = new THREE.Vector3(); this._mv = new THREE.Vector3(); this._axis = new THREE.Vector3();
     this._foot = new THREE.Vector3(); this._goal = new THREE.Vector3(); this._to = new THREE.Vector3(); this._want = new THREE.Vector3();
+    this.control = new THREE.Vector3(); // where the visitor is steering the captain
+    this.passId = 0; this.wait = 2;
     this.giveBall(this.players[0]);
+  }
+
+  // Under floodlights every player throws four soft shadows, one per corner; the sun
+  // throws one. Drawn as stretched silhouettes in a single instanced call.
+  buildShadows(stadium) {
+    const K = 5, n = this.agents.length * K; // four long shadows and one contact patch
+    const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+    const kind = new Float32Array(n); for (let i = 0; i < n; i++) kind[i] = i % K;
+    g.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 1));
+    this.shadowAt = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('at', this.shadowAt);
+    const u = stadium.uniforms;
+    this.shadows = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2,
+      uniforms: { uDay: u.uDay, uDusk: u.uDusk, uLights: u.uLights, uRain: u.uRain, uSun: { value: stadium.sunDir } },
+      vertexShader: `attribute float kind; attribute vec2 at; uniform float uDay, uDusk, uLights, uRain; uniform vec3 uSun; varying vec2 vP; varying float vA;
+        void main(){
+          vP = vec2(position.x * 2., position.z);
+          float day = smoothstep(.3, .7, uDay);
+          vec2 corner = normalize(vec2(kind < .5 || kind > 1.5 && kind < 2.5 ? 1. : -1., kind < 1.5 ? .7 : -.7));
+          vec2 sunDir = -normalize(uSun.xz);
+          vec2 dir = kind < .5 ? normalize(mix(corner, sunDir, day)) : corner;
+          float len = kind < .5 ? mix(2.1, clamp(2.1 * length(uSun.xz) / max(uSun.y, .12), 1., 7.), day) : 2.1;
+          vec2 local = vec2(position.x * .95, position.z * len - .12);
+          // sunlight only reaches players who are not under the roof's shade
+          vec2 hit = abs(at + uSun.xz / max(uSun.y, .05) * 49.) / vec2(72., 53.); hit *= hit;
+          float lit = smoothstep(1.12, .9, sqrt(sqrt(dot(hit, hit))));
+          vA = kind < .5 ? mix(.42 * uLights, .55 * lit * (1. - uRain * .8), day) : .42 * uLights * (1. - day);
+          if (kind > 3.5) { dir = vec2(0., 1.); local = vec2(position.x, position.z - .5) * 1.05; vA = .45; }
+          vec2 w = at + dir * local.y + vec2(dir.y, -dir.x) * local.x;
+          gl_Position = projectionMatrix * viewMatrix * vec4(w.x, .025, w.y, 1.);
+          if (kind > 3.5) vP = vec2(position.x * 2., position.z * 2. + 9.);
+        }`,
+      fragmentShader: `varying vec2 vP; varying float vA;
+        float cap(vec2 p, vec2 a, vec2 b, float r){ vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)) - r; }
+        void main(){
+          float a;
+          if (vP.y > 8.) a = 1. - smoothstep(.1, 1., length(vec2(vP.x, vP.y - 10.)));
+          else {
+            vec2 p = vec2(vP.x, vP.y * 2.);                       // feet at 0, head near 2
+            float d = min(cap(p, vec2(-.16, .1), vec2(-.1, .9), .09), cap(p, vec2(.16, .1), vec2(.1, .9), .09));
+            d = min(d, cap(p, vec2(0., 1.), vec2(0., 1.45), .2));
+            d = min(d, min(cap(p, vec2(-.25, 1.5), vec2(-.42, .95), .06), cap(p, vec2(.25, 1.5), vec2(.42, .95), .06)));
+            d = min(d, length((p - vec2(0., 1.78)) * vec2(1., .9)) - .13);
+            float blur = .035 + .1 * vP.y;                          // softer the further it falls
+            a = (1. - smoothstep(-blur, blur, d)) * (1. - .5 * vP.y);
+          }
+          gl_FragColor = vec4(0., .015, .01, a * vA);
+        }`,
+    }), n);
+    this.shadows.frustumCulled = false;
+    this.shadows.renderOrder = 1;
+    stadium.scene.add(this.shadows);
   }
 
   addAgent(f, at, team, idx) {
@@ -158,18 +133,20 @@ export class Match {
   // Where the ball sits at a player's right (side 1) or left foot. Pass `out` to avoid allocating.
   footOf(a, side = 1, out = new THREE.Vector3()) {
     const s = Math.sin(a.heading), c = Math.cos(a.heading);
-    return out.set(a.pos.x + s * 0.75 + c * 0.15 * side, 0, a.pos.z + c * 0.75 - s * 0.15 * side);
+    return out.set(a.pos.x + s * 0.52 + c * 0.11 * side, 0, a.pos.z + c * 0.52 - s * 0.11 * side);
   }
 
   giveBall(a) {
     this.cancelFlight();
+    this.passId++; // any pass still being wound up is off
+    for (const p of this.players) if (p.mode === 'play') { p.target = null; p.urgent = false; }
     this.owner = a;
     const p = this.footOf(a);
     this.ball.position.set(p.x, BALL_R, p.z);
   }
 
   placeBall(x, z) {
-    this.cancelFlight();
+    this.cancelFlight(); this.passId++;
     this.owner = null; this.juggler = null;
     this.ball.position.set(x, BALL_R, z);
   }
@@ -193,8 +170,10 @@ export class Match {
     to.target = meet; to.urgent = true;
     from.heading = Math.atan2(meet.x - from.pos.x, meet.z - from.pos.z);
     this.kickAnim(from, 1);
+    const id = ++this.passId;
     return new Promise((res) => {
       setTimeout(() => {
+        if (id !== this.passId) return; // something else happened to the ball first
         this.owner = null;
         const start = this.ball.position.clone();
         const end = meet.clone().addScaledVector(dir, 0.6); end.y = BALL_R;
@@ -247,6 +226,39 @@ export class Match {
     });
   }
 
+  // ------------------------------------------------------------ open play
+  // With nobody selected the home side keeps the ball moving: a touch or two, then a
+  // pass to someone who is open, now and then a long switch.
+  openPlay(dt) {
+    if (this.mode || this.juggler || this.flight || !this.owner || this.owner.team !== 'home' || !this.auto) return;
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    this.wait = 1.6 + Math.random() * 2.2;
+    const from = this.owner, far = Math.random() < 0.22;
+    const open = this.players.filter((p) => p !== from).map((p) => ({ p, d: p.pos.distanceTo(from.pos) }))
+      .filter(({ d }) => (far ? d > 26 : d > 7 && d < 27));
+    if (open.length) this.passTo(this.players.indexOf(open[(Math.random() * open.length) | 0].p));
+  }
+
+  // ------------------------------------------------------------ kickabout
+  startFreePlay(a) {
+    this.cancelFlight(); this.passId++;
+    this.mode = 'free'; this.owner = null; this.juggler = null; this.driven = a;
+    for (const p of this.players) { p.target = null; p.urgent = false; }
+    if (this.awayKeeper) this.awayKeeper.faceX = -1;
+  }
+  endFreePlay() {
+    this.mode = null; this.driven = null; this.control.set(0, 0, 0);
+    for (const a of this.agents) { a.target = null; a.pace = 0; a.faceX = 0; a.cheer = 0; }
+    this.resetKeeper();
+    this.giveBall(this.players[this.players.length - 1]);
+  }
+  resetKeeper() {
+    const k = this.awayKeeper; if (!k) return;
+    gsap.killTweensOf(k.body.rotation); gsap.killTweensOf(k.body.position);
+    gsap.to(k.body.rotation, { x: 0, y: 0, z: 0, duration: 0.35 }); gsap.to(k.body.position, { x: 0, y: 0, z: 0, duration: 0.35 });
+  }
+
   kickAnim(a, pow = 1) { a.kick = 0; a.kickPow = pow; }
 
   nearest(p, list) {
@@ -279,10 +291,11 @@ export class Match {
   celebrate() {
     const striker = this.players[this.players.length - 1];
     const spot = striker.pos.clone();
+    striker.cheer = 5;
     for (const a of this.players) {
       if (a === striker || a.keeper) continue;
       a.target = spot.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6));
-      a.urgent = true;
+      a.urgent = true; a.cheer = 4 + Math.random() * 1.5;
     }
     clearTimeout(this._party);
     this._party = setTimeout(() => { for (const a of this.players) { if (a.mode !== 'scripted') { a.target = null; a.urgent = false; } } }, 5200);
@@ -317,7 +330,7 @@ export class Match {
     if (side) {
       // keeper faces -x, so body-local +x is world +z
       tl.to(k.body.rotation, { z: -1.25 * side, duration: 0.35, ease: 'power2.out' }, 0)
-        .to(k.body.position, { x: reach / 1.45, y: 0.35, duration: 0.35, ease: 'power2.out' }, 0)
+        .to(k.body.position, { x: reach / FIGURE_SCALE, y: 0.35, duration: 0.35, ease: 'power2.out' }, 0)
         .to(k.body.position, { y: 0.05, duration: 0.25, ease: 'power2.in' }, 0.35);
     } else {
       tl.to(k.body.position, { y: 0.45, duration: 0.25, yoyo: true, repeat: 1, ease: 'power2.out' });
@@ -366,9 +379,84 @@ export class Match {
     }
   }
 
+  // ------------------------------------------------------------ animation
+  // Every joint is computed as a target and then eased towards, so running, standing,
+  // juggling, kicking and the keeper's crouch flow into each other with no snapping.
+  pose(a, dt, t, speed, run, turn, toBall) {
+    const stride = run * Math.min(0.3 + speed * 0.115, 1.02);          // hip swing, radians
+    // step rate follows ground speed, so planted feet do not slide
+    const step = 2 * 0.9 * FIGURE_SCALE * Math.sin(Math.max(stride, 0.25));
+    a.phase += dt * (Math.PI * speed / step) * run;
+    const s = Math.sin(a.phase), c = Math.cos(a.phase), breath = Math.sin(t * 1.7 + a.seed), sway = Math.sin(t * 0.6 + a.seed * 3);
+    const sprint = smooth(speed, 3, 7);
+
+    const J = (a.joints ||= { hip: [0, 0], knee: [0.06, 0.06], sh: [0, 0], shz: [-0.1, 0.1], el: [-0.3, -0.3], y: 0.93, lean: 0, twist: 0, tilt: 0, wide: 0.085, look: 0, nod: 0 });
+    const still = 1 - run;
+    const T = this._T ||= { hip: [0, 0], knee: [0, 0], sh: [0, 0], shz: [0, 0], el: [0, 0] };
+    // legs: the free leg folds as it swings through, the planted leg stays long
+    T.hip[0] = s * -stride - stride * 0.12 - still * 0.03 * sway; T.hip[1] = s * stride - stride * 0.12 + still * 0.03 * sway;
+    T.knee[0] = 0.07 + stride * (0.28 + 1.5 * Math.max(0, -c) ** 1.4); T.knee[1] = 0.07 + stride * (0.28 + 1.5 * Math.max(0, c) ** 1.4);
+    // arms: opposite the legs, elbows folding with pace
+    T.sh[0] = s * stride * 0.85 + still * breath * 0.02; T.sh[1] = -s * stride * 0.85 - still * breath * 0.02;
+    T.el[0] = T.el[1] = -0.28 - run * 0.65 - sprint * 0.55;
+    T.shz[0] = -0.11 - run * 0.05; T.shz[1] = 0.11 + run * 0.05;
+    let y = 0.93 - stride * 0.045 + Math.abs(c) * stride * 0.05 + breath * 0.003, lean = run * 0.07 + sprint * 0.16, wide = 0.085, rate = 22;
+
+    if (this.juggler === a && !this.flight && this.mode !== 'penalty') { // keepy-uppies: the foot meets the ball on the beat
+      const b = this.beat(t), tap = Math.exp(-((Math.min(b, 1 - b) / 0.13) ** 2));
+      T.hip[1] = -0.2 - tap * 0.55; T.knee[1] = 0.45 - tap * 0.1;
+      T.hip[0] = 0.03; T.knee[0] = 0.14;
+      T.sh[0] = -0.25; T.sh[1] = 0.1; T.shz[0] = -0.55 - tap * 0.12; T.shz[1] = 0.5 + tap * 0.12;
+      lean = 0.1; rate = 18;
+    }
+    if (a === this.awayKeeper && (this.mode === 'penalty' || this.mode === 'free')) { // ready: low, wide, hands out
+      const bob = Math.sin(t * 5) * 0.012;
+      T.hip[0] = T.hip[1] = -0.62; T.knee[0] = T.knee[1] = 0.95; y = 0.8 + bob; lean = 0.42; wide = 0.17;
+      T.sh[0] = T.sh[1] = -0.7; T.shz[0] = -0.5; T.shz[1] = 0.5; T.el[0] = T.el[1] = -0.75; rate = 9;
+    }
+    if (a.cheer > 0) {                                                 // arms up after a goal
+      a.cheer -= dt;
+      T.sh[0] = T.sh[1] = -2.75 + Math.sin(t * 9 + a.seed) * 0.15; T.el[0] = T.el[1] = -0.25; rate = 9;
+    }
+    if (a.kick >= 0) {                                                 // back-swing, strike, follow-through
+      a.kick += dt * 2.6;
+      const k = a.kick, back = smooth(k, 0, 0.32), hit = smooth(k, 0.3, 0.62), end = smooth(k, 0.66, 1);
+      T.hip[1] = mix(0.8 * back, -1.15 * a.kickPow, hit) * (1 - end);
+      T.knee[1] = mix(1.35 * back, 0.08, hit); T.knee[0] = 0.25;
+      T.sh[0] = mix(0.3, -0.95, hit) * (1 - end); T.shz[0] = -0.7 * (1 - end); T.sh[1] = 0.6 * hit * (1 - end);
+      lean = mix(-0.1, 0.16, hit); rate = 34;
+      if (k >= 1) a.kick = -1;
+    }
+
+    const e = damp(rate, dt), e2 = damp(7, dt);
+    for (const i of [0, 1]) {
+      a.legs[i].hip.rotation.x = J.hip[i] += (T.hip[i] - J.hip[i]) * e;
+      a.legs[i].knee.rotation.x = J.knee[i] += (T.knee[i] - J.knee[i]) * e;
+      a.arms[i].sh.rotation.x = J.sh[i] += (T.sh[i] - J.sh[i]) * e;
+      a.arms[i].sh.rotation.z = J.shz[i] += (T.shz[i] - J.shz[i]) * e2;
+      a.arms[i].el.rotation.x = J.el[i] += (T.el[i] - J.el[i]) * e2;
+    }
+    J.wide += (wide - J.wide) * e2; a.legs[0].hip.position.x = -J.wide; a.legs[1].hip.position.x = J.wide;
+    a.pelvis.position.y = J.y += (y - J.y) * e;
+    a.pelvis.rotation.x = J.lean += (lean - J.lean) * e2;
+    a.pelvis.rotation.z = J.tilt += (-turn * run * 0.16 - J.tilt) * e2;      // lean into turns
+    a.pelvis.rotation.y = -s * stride * 0.14;
+    a.chest.rotation.y = s * stride * 0.3 + still * sway * 0.04;             // shoulders counter the hips
+    // heads stay on the ball, within what a neck allows
+    let look = Math.atan2(Math.sin(toBall - a.heading), Math.cos(toBall - a.heading));
+    look = Math.abs(look) > 2 ? 0 : THREE.MathUtils.clamp(look, -1.05, 1.05);
+    a.head.rotation.y = (J.look += (look - J.look) * damp(6, dt)) - a.chest.rotation.y;
+    const b = this.ball.position, near = Math.hypot(b.x - a.pos.x, b.z - a.pos.z);
+    const nod = THREE.MathUtils.clamp(Math.atan2(1.95 - b.y, Math.max(near, 0.8)), -0.45, 0.6);
+    a.head.rotation.x = (J.nod += (nod - J.nod) * damp(6, dt)) - J.lean * 0.7;
+  }
+
+  beat(t) { return (t * 1.25) % 1; } // keepy-uppy clock: 0 and 1 are touches
+
   // ------------------------------------------------------------ frame
   update(dt) {
     this.time += dt;
+    this.openPlay(dt);
     const t = this.time;
     const ball = this.ball.position;
 
@@ -381,94 +469,68 @@ export class Match {
       else {
         const wander = a.activeTarget ? 0.25 : 2.2;
         goal.set(a.home.x + Math.sin(t * 0.23 + a.seed) * wander, 0, a.home.z + Math.cos(t * 0.19 + a.seed * 1.7) * wander);
+        // the whole side slides with the ball, except whoever is being looked at
+        if (a.team === 'home' && !a.activeTarget && this.mode !== 'penalty') { goal.x += (ball.x - a.home.x) * 0.1; goal.z += (ball.z - a.home.z) * 0.08; }
         if (a.team === 'away') { goal.x += (ball.x - a.home.x) * 0.14; goal.z += (ball.z - a.home.z) * 0.14; } // press the ball
         if (a.keeper) { goal.x = a.home.x; goal.z = THREE.MathUtils.clamp(ball.z * 0.15, -2.8, 2.8); } // keepers shadow the ball along their line
       }
       const to = this._to.copy(goal).sub(a.pos).setY(0);
       const dist = to.length();
-      const vmax = a.urgent ? 7.5 : a.mode === 'scripted' ? 3.2 : 2.4;
+      const vmax = a.pace ? a.pace : a.activeTarget ? 4.6 : a.urgent ? 7.5 : a.mode === 'scripted' ? 3.2 : 2.4;
       const want = dist > 0.05 ? this._want.copy(to).multiplyScalar(Math.min(vmax, dist * 1.4) / dist) : this._want.set(0, 0, 0);
-      a.vel.lerp(want, Math.min(1, dt * (a.urgent ? 6 : 2.5)));
+      if (a === this.driven) {
+        want.copy(this.control);
+        if ((a.pos.x > 50 && want.x > 0) || (a.pos.x < -50 && want.x < 0)) want.x = 0;
+        if (Math.abs(a.pos.z) > 33 && want.z * a.pos.z > 0) want.z = 0;
+      }
+      a.vel.lerp(want, damp(a === this.driven ? 7 : a.urgent || a.pace ? 5 : 2.6, dt));
       a.pos.addScaledVector(a.vel, dt);
       const speed = a.vel.length();
 
       // heading: run direction when moving, otherwise watch the ball
+      const run = smooth(speed, 0.35, 0.9);
       let face;
+      const toBall = Math.atan2(ball.x - a.pos.x, ball.z - a.pos.z);
       if (a.faceX) face = a.faceX > 0 ? Math.PI / 2 : -Math.PI / 2;
-      else if (speed > 0.5 && a.kick < 0) face = Math.atan2(a.vel.x, a.vel.z);
-      else face = Math.atan2(ball.x - a.pos.x, ball.z - a.pos.z);
+      else if (a.kick < 0 && speed > 0.55) face = Math.atan2(a.vel.x, a.vel.z);
+      else face = toBall;
+      let turn = 0;
       if (a.kick < 0 || a.kick > 0.6) {
-        let d = face - a.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
-        a.heading += d * Math.min(1, dt * 5);
+        turn = Math.atan2(Math.sin(face - a.heading), Math.cos(face - a.heading));
+        a.heading += turn * damp(a === this.driven ? 11 : a.urgent ? 8 : 4.5, dt);
       }
 
-      // gait
-      const amp = Math.min(speed / 6.5, 1) * 0.95 + (speed > 0.25 ? 0.12 : 0);
-      a.phase += dt * (2.2 + speed * 1.55);
-      const ph = a.phase;
-      a.legs[0].hip.rotation.x = Math.sin(ph) * amp;
-      a.legs[1].hip.rotation.x = -Math.sin(ph) * amp;
-      a.legs[0].knee.rotation.x = Math.max(0, Math.sin(ph + 1.6)) * amp * 1.6 + 0.05;
-      a.legs[1].knee.rotation.x = Math.max(0, -Math.sin(ph + 1.6)) * amp * 1.6 + 0.05;
-      a.arms[0].sh.rotation.x = -Math.sin(ph) * amp * 0.9;
-      a.arms[1].sh.rotation.x = Math.sin(ph) * amp * 0.9;
-      a.arms[0].el.rotation.x = a.arms[1].el.rotation.x = -0.35 - amp * 0.7;
-      a.pelvis.position.y = 0.95 + Math.abs(Math.sin(ph)) * 0.05 * amp + Math.sin(t * 2 + a.seed) * 0.006;
-      a.pelvis.rotation.x = amp * 0.18;
-      a.pelvis.rotation.y = Math.sin(ph) * amp * 0.12;
-
-      // keeper ready stance during penalties
-      if (a === this.awayKeeper && this.mode === 'penalty') {
-        a.legs[0].knee.rotation.x = a.legs[1].knee.rotation.x = 0.7;
-        a.legs[0].hip.rotation.x = a.legs[1].hip.rotation.x = -0.45;
-        a.pelvis.position.y = 0.82; a.pelvis.rotation.x = 0.35;
-        a.arms[0].sh.rotation.x = a.arms[1].sh.rotation.x = -0.6;
-        a.legs[0].hip.position.x = -0.18; a.legs[1].hip.position.x = 0.18;
-      }
-
-      // kick: right leg back-swing then strike
-      if (a.kick >= 0) {
-        a.kick += dt * 2.6;
-        const k = a.kick;
-        const hip = a.legs[1].hip, knee = a.legs[1].knee;
-        if (k < 0.35) { hip.rotation.x = (k / 0.35) * 0.75; knee.rotation.x = (k / 0.35) * 1.4; }
-        else if (k < 0.65) { const q = (k - 0.35) / 0.3; hip.rotation.x = 0.75 - q * (0.75 + 1.1 * a.kickPow); knee.rotation.x = 1.4 * (1 - q); }
-        else { const q = Math.min(1, (k - 0.65) / 0.35); hip.rotation.x = -1.1 * a.kickPow * (1 - q); knee.rotation.x = 0.1; }
-        a.arms[0].sh.rotation.x = -0.9; a.arms[0].sh.rotation.z = -0.6;
-        if (k >= 1) { a.kick = -1; a.arms[0].sh.rotation.z = -0.12; }
-      }
+      this.pose(a, dt, t, speed, run, turn, toBall);
 
       a.root.position.copy(a.pos);
       a.root.rotation.y = a.heading;
-      this.blobs.setMatrixAt(n++, this.blobM.makeTranslation(a.pos.x, 0.03, a.pos.z));
+      for (let k = 0; k < 5; k++) this.shadowAt.setXY(n++, a.pos.x, a.pos.z);
 
       // selection highlight
       if (a.team === 'home') {
         const act = a.activeTarget || 0, hov = this.hover === a ? 1 : 0;
-        a.active += (act - a.active) * Math.min(1, dt * 5);
-        a.hover += (hov - a.hover) * Math.min(1, dt * 8);
-        a.shirt.emissiveIntensity = a.active * 0.22 + a.hover * 0.25;
+        a.active += (act - a.active) * damp(5, dt);
+        a.hover += (hov - a.hover) * damp(8, dt);
+        a.shirt.emissiveIntensity = a.active * 0.1 + a.hover * 0.25;
       }
     }
 
-    this.blobs.instanceMatrix.needsUpdate = true;
+    this.shadowAt.needsUpdate = true;
 
     // ball at feet: dribble touches, or keepy-uppies for the active player
-    if (!this.flight) {
+    if (!this.flight && this.mode !== 'free') {
       if (this.juggler && this.mode !== 'penalty') {
         const j = this.juggler;
         const foot = this.footOf(j, 1, this._foot);
-        const beat = (t * 1.35) % 1;
-        const h = Math.sin(beat * Math.PI) * 1.25;
-        if (beat < 0.08 && !j._touched) { j._touched = true; j.kick = 0.45; j.kickPow = 0.25; }
-        if (beat > 0.5) j._touched = false;
-        this.ball.position.set(foot.x, BALL_R + 0.25 + h, foot.z);
+        const b = this.beat(t), h = 4 * b * (1 - b) * 0.95;                 // a real parabola between touches
+        foot.y = BALL_R + 0.34 + h;
+        this.ball.position.lerp(foot, damp(26, dt));
         this.ball.rotation.x -= dt * 6;
       } else if (this.owner) {
         const foot = this.footOf(this.owner, 1, this._foot);
         const prev = this._prev.copy(this.ball.position);
         foot.y = BALL_R;
-        this.ball.position.lerp(foot, Math.min(1, dt * 8));
+        this.ball.position.lerp(foot, damp(9, dt));
         const mv = this._mv.copy(this.ball.position).sub(prev);
         if (mv.lengthSq() > 1e-6) this.ball.rotateOnWorldAxis(this._axis.crossVectors(UP, mv).normalize(), mv.length() / BALL_R);
       }
