@@ -28,6 +28,10 @@ export const BADGES = [
   { id: 'cv', icon: '📄', name: 'Background check', hint: 'Open the résumé' },
   { id: 'deepdive', icon: '📘', name: 'Deep dive', hint: 'Open a project document' },
   { id: 'transfer', icon: '✍️', name: 'Transfer request', hint: 'Visit the press box' },
+  { id: 'shortlist', icon: '⭐', name: 'On the shortlist', hint: 'Star a project' },
+  { id: 'headtohead', icon: '⚖️', name: 'Head to head', hint: 'Compare two starters' },
+  { id: 'highlights', icon: '🎬', name: 'Full ninety', hint: 'Watch the highlights to the end' },
+  { id: 'route', icon: '🎟️', name: 'Season ticket', hint: 'Finish the route on your ticket' },
   { id: 'legend', icon: '👑', name: 'Club legend', hint: 'Unlock every other badge' },
 ];
 

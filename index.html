@@ -72,6 +72,10 @@
       <a href="#/penalty" data-link data-view="penalty" class="nav-play">Play ⚽</a>
       <a href="#/contact" data-link data-view="contact" class="nav-cta">Contact</a>
     </nav>
+    <button class="desk-btn" id="deskBtn" aria-haspopup="dialog" title="Search, shortlist and news (press /)">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <i class="dot" id="deskDot" hidden></i>
+    </button>
     <div class="timectl" role="group" aria-label="Time of day and weather">
       <button data-time="day" aria-pressed="false" aria-label="Day" title="Day">☀︎<span class="mono">DAY</span></button>
       <button data-time="dusk" aria-pressed="false" aria-label="Golden hour" title="Golden hour">◐<span class="mono">DUSK</span></button>
@@ -86,6 +90,7 @@
   <!-- Breadcrumb / back -->
   <div class="crumbs" id="crumbs">
     <button class="back" id="backBtn" aria-label="Zoom out"><span>←</span> Zoom out</button>
+    <a class="plan-next" id="planNext" href="#/" data-link hidden></a>
     <span class="trail mono" id="trail"></span>
   </div>
 
@@ -128,10 +133,11 @@
       <p class="hero-sub">AI &amp; Data Science undergrad (CGPA 9.70) and 5× hackathon winner. I build ML and GenAI systems that turn raw data into decisions. This is my stadium. Eleven projects are on the pitch.</p>
       <div class="hero-cta">
         <a href="#/stadium" data-link class="btn btn-primary">Enter the stadium <span>→</span></a>
-        <a href="#/squad/1" data-link class="btn btn-ghost">Skip to kick-off</a>
+        <button type="button" class="btn btn-ghost" data-reel>Watch the highlights <span>▶</span></button>
         <a href="#/resume" data-link class="btn btn-ghost">Résumé <span>↓</span></a>
       </div>
       <a href="#/squad/9" data-link class="captain-chip"><span class="mono">★ CAPTAIN</span><b>MIRAGE</b><small>deepfake social-engineering defence · 201 commits</small><i>→</i></a>
+      <p class="pass-line"><button type="button" id="ticketBtn">Choose your match ticket</button></p>
     </div>
     <div class="scroll-cue mono" aria-hidden="true"><i></i>Scroll to enter</div>
   </section>
@@ -155,6 +161,11 @@
       <p class="eyebrow mono">THE PITCH · 4-3-3</p>
       <h2 class="h2">Starting <em>XI</em></h2>
       <p class="lede">Eleven projects, each picked for real commit history or real size. Click a player on the pitch, or pick one below.</p>
+      <div class="squad-cta">
+        <button type="button" class="btn btn-ghost" data-reel>Watch the highlights <span>▶</span></button>
+        <button type="button" class="btn btn-ghost" data-desk="projects">Search all 22</button>
+        <button type="button" class="btn btn-ghost" data-desk="compare">Head to head</button>
+      </div>
       <ol class="lineup" id="lineup"></ol>
     </div>
   </section>
@@ -296,9 +307,68 @@
       <a href="#/contact" data-link class="btn btn-primary">Sign me · get in touch <span>→</span></a>
       <a href="#/honours" data-link class="btn btn-ghost">Trophy cabinet</a>
       <a href="#/penalty" data-link class="btn btn-ghost">Penalty shootout</a>
-      <a href="#/squad/1" data-link class="btn btn-ghost">Replay</a>
+      <button type="button" class="btn btn-ghost" data-reel>Watch again</button>
     </div>
   </div>
+
+  <!-- Highlights reel controls -->
+  <div class="reel" id="reel" role="group" aria-label="Highlights" hidden>
+    <span class="reel-tag mono">HIGHLIGHTS</span>
+    <b id="reelText"></b>
+    <button type="button" id="reelPause">Pause</button>
+    <button type="button" id="reelNext">Next</button>
+    <button type="button" id="reelExit">Exit</button>
+    <i class="reel-bar"><i id="reelFill"></i></i>
+  </div>
+
+  <!-- Match tickets: who is visiting? -->
+  <dialog class="tickets" id="tickets" aria-labelledby="ticketsTitle">
+    <h2 class="h2" id="ticketsTitle">Which gate <em>are you?</em></h2>
+    <p class="lede">Pick a ticket and I'll suggest a route. You can still wander anywhere.</p>
+    <div class="ticket-list" id="ticketList"></div>
+    <button type="button" class="ticket-skip" id="ticketSkip">No ticket, I'll wander</button>
+  </dialog>
+
+  <!-- Scouting desk: search, shortlist, head to head, club news -->
+  <dialog class="desk" id="desk" aria-label="Scouting desk">
+    <div class="dk-head">
+      <div class="dk-tabs" role="tablist" aria-label="Scouting desk">
+        <button type="button" role="tab" id="tab-projects" data-tab="projects" aria-controls="panel-projects">Projects</button>
+        <button type="button" role="tab" id="tab-shortlist" data-tab="shortlist" aria-controls="panel-shortlist">Shortlist <span class="mono" id="dkShortCount"></span></button>
+        <button type="button" role="tab" id="tab-compare" data-tab="compare" aria-controls="panel-compare">Head to head</button>
+        <button type="button" role="tab" id="tab-news" data-tab="news" aria-controls="panel-news">Club news <i class="dot" id="dkNewsDot" hidden></i></button>
+      </div>
+      <button type="button" class="cab-close" id="dkClose" aria-label="Close">×</button>
+    </div>
+    <div class="dk-body">
+      <section data-panel="projects" role="tabpanel" id="panel-projects" aria-labelledby="tab-projects">
+        <input id="dkInput" type="search" placeholder="Try PyTorch, hackathon or fraud" aria-label="Search projects" autocomplete="off" spellcheck="false" />
+        <div class="dk-themes" id="dkThemes" role="group" aria-label="Filter by theme"></div>
+        <p class="mono small" id="dkCount" aria-live="polite"></p>
+        <ul class="dk-list" id="dkResults"></ul>
+        <p class="dk-empty" id="dkEmpty" hidden>Nobody in the squad matches that. Try a tool, a theme or a shorter word.</p>
+      </section>
+      <section data-panel="shortlist" role="tabpanel" id="panel-shortlist" aria-labelledby="tab-shortlist" hidden>
+        <ul class="dk-list" id="dkShortlist"></ul>
+        <p class="dk-empty" id="dkShortEmpty">Your shortlist is empty. Tap the star on any project to keep it here. It stays in this browser.</p>
+        <div class="row-cta" id="dkShortActions" hidden>
+          <button type="button" class="btn btn-primary" id="dkEmail">Email me this list</button>
+          <button type="button" class="btn btn-ghost" id="dkCopy">Copy the list</button>
+        </div>
+      </section>
+      <section data-panel="compare" role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" hidden>
+        <div class="vs-pick">
+          <label><span class="mono small">First player</span><select id="dkA"></select></label>
+          <label><span class="mono small">Second player</span><select id="dkB"></select></label>
+        </div>
+        <p class="vs-shared" id="dkShared" aria-live="polite"></p>
+        <div class="vs-wrap"><table class="versus" id="dkVersus"></table></div>
+      </section>
+      <section data-panel="news" role="tabpanel" id="panel-news" aria-labelledby="tab-news" hidden>
+        <ul class="dk-news" id="dkNews"></ul>
+      </section>
+    </div>
+  </dialog>
 
   <!-- Broadcast bar -->
   <footer class="broadcast">

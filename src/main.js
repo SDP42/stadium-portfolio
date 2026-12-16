@@ -1,11 +1,15 @@
 import './style.css';
+import './desk.css';
 import { inject } from '@vercel/analytics';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { Stadium } from './scene.js';
 import { StadiumAudio } from './audio.js';
 import { Scout, BADGES, LEVELS, toast } from './game.js';
-import { profile, squad, bench, skills, education, honours, roles, interests, projectDoc } from './data.js';
+import { visitor } from './visitor.js';
+import { createDesk, createTickets, starButton } from './desk.js';
+import { createReel } from './reel.js';
+import { allProjects, slugOf, profile, squad, bench, skills, education, honours, roles, interests, projectDoc } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -54,10 +58,11 @@ function fillContent() {
     const go = b.repo
       ? `<a class="sub-go mono" href="${b.repo}" target="_blank" rel="noopener">${b.linkLabel || 'Repo'} ↗</a>`
       : '<span class="sub-go mono">Private</span>';
-    return `<article class="sub">
+    const slug = slugOf(b.title);
+    return `<article class="sub" id="bench-${slug}" tabindex="-1">
       <span class="sub-no mono">${String(12 + i).padStart(2, '0')}</span>
       <div class="sub-body">
-        <h4>${b.title}</h4>
+        <div class="sub-top"><h4>${b.title}</h4>${starButton({ slug, title: b.title })}</div>
         <p>${b.tagline}</p>
         <div class="chips sm">${b.stack.map((s) => `<span>${s}</span>`).join('')}</div>
         <div class="sub-links">
@@ -85,7 +90,7 @@ function fillContent() {
 
   const items = ['SDP42 FC take the field', 'CGPA 9.70 / 10', '5× hackathon winner', '2× ideathon winner', 'JPMC Code for Good',
     'Secretary · DJS NSDC × Infomatrix', 'MIRAGE: 41/42 laundered voice deepfakes caught', 'Learnova: 700+ tests',
-    'Elevate 1.0: 700+ registrations', 'OpsDesk: 472 commits', 'VyaparAI: 582 commits, 664 tests', '22 project documents to read or download', 'MERIDIAN: sixteen agents, five defence layers', 'Transfer window: OPEN', 'Penalty shootout: can you beat the BUGS FC keeper?', 'Scout all 11 to unlock the full report'];
+    'Elevate 1.0: 700+ registrations', 'OpsDesk: 472 commits', 'VyaparAI: 582 commits, 664 tests', `${allProjects.length} project documents to read or download`, 'MERIDIAN: sixteen agents, five defence layers', 'Transfer window: OPEN', 'Penalty shootout: can you beat the BUGS FC keeper?', 'Scout all 11 to unlock the full report'];
   const row = items.map((t) => `<span>${t}</span><i>◆</i>`).join('');
   $('#ticker').innerHTML = row + row;
 }
@@ -105,6 +110,7 @@ function renderCard(i) {
         <h2 class="card-title" data-scramble>${p.title}</h2>
         <p class="card-event mono">${p.event}</p>
       </div>
+      ${starButton({ slug: slugOf(p.title), title: p.title })}
     </div>
     <p class="card-tag">${p.tagline}</p>
     <div class="card-links">
@@ -258,11 +264,21 @@ const scout = new Scout({ onChange: renderHud });
 const audio = new StadiumAudio();
 if (stadium) stadium.onFirework = () => audio.boom();
 let busy = false;
+const desk = createDesk({ scout });
+const tickets = createTickets({ onChoose: (pass) => { renderPlan(); navigate(pass.plan[0][0]); } });
+const reel = createReel({ audio, onFinish: () => scout.award('highlights') });
+$('#ticketBtn').addEventListener('click', () => tickets.open());
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-reel]')) reel.start();
+  const d = e.target.closest('[data-desk]');
+  if (d) desk.open(d.dataset.desk);
+});
 
 function parse() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const v = parts[0] || 'home';
   if (v === 'squad' && parts[1] && byNo[parts[1]] !== undefined) return { view: 'player', i: byNo[parts[1]] };
+  if (v === 'bench' && parts[1]) return { view: 'bench', i: -1, slug: parts[1] };
   return { view: VIEWS[v] ? v : 'home', i: -1 };
 }
 
@@ -292,6 +308,10 @@ async function go(route) {
   if (route.view === 'skills') countUp();
   // load the PDF preview only when someone actually opens the résumé
   if (route.view === 'resume') { const f = $('.cv-frame iframe'); if (!f.src) f.src = f.dataset.src; }
+
+  if (route.slug) showSub(route.slug);
+  if (visitor.visit(route.slug ? `#/bench/${route.slug}` : hrefFor(route))) scout.award('route');
+  renderPlan();
 
   showScene(route.view);
   if (!stadium) return;
@@ -363,6 +383,27 @@ async function go(route) {
   }
   if (current === route) document.body.classList.remove('in-flight');
   busy = false;
+}
+
+// bring one substitute into view when a link names it
+function showSub(slug) {
+  const el = document.getElementById(`bench-${slug}`);
+  if (!el) return;
+  $$('.sub.found').forEach((x) => x.classList.remove('found'));
+  el.classList.add('found');
+  const box = el.closest('.panel-inner');
+  box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
+}
+
+// the visitor's route: the next stop travels with them in the breadcrumb row
+function renderPlan() {
+  const pass = visitor.current(), next = visitor.nextStop(), a = $('#planNext');
+  a.hidden = !pass || !next;
+  if (next) {
+    a.href = next[0];
+    a.innerHTML = `<span class="mono">${visitor.done.size}/${pass.plan.length}</span> Next: ${next[1]} →`;
+  }
+  $('#ticketBtn').textContent = pass ? `Gate ${pass.gate} ticket: ${pass.name}. Change` : 'Choose your match ticket';
 }
 
 function navigate(href) {
@@ -522,7 +563,9 @@ function storyStep(dir) {
 }
 
 let wheelLock = 0;
+const modal = () => !!$('dialog[open]');
 window.addEventListener('wheel', (e) => {
+  if (modal()) return;
   if (e.target.closest('.panel-inner, .card')) return;
   const now = performance.now();
   if (now < wheelLock || Math.abs(e.deltaY) < 12) return;
@@ -530,7 +573,10 @@ window.addEventListener('wheel', (e) => {
 }, { passive: true });
 
 window.addEventListener('keydown', (e) => {
-  if (e.target.closest('input, textarea')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!modal()) desk.open(); return; }
+  if (modal() || e.target.closest('input, textarea')) return; // an open dialog handles its own keys
+  if (e.key === '/') { e.preventDefault(); desk.open(); return; }
+  if (e.key === 'Escape' && reel.on) { reel.stop(); return; }
   if (e.key === 'Escape') {
     if (document.body.classList.contains('menu-open')) { document.body.classList.remove('menu-open'); $('.menu-btn').setAttribute('aria-expanded', 'false'); }
     else if (cabinet.classList.contains('open')) openCab(false);
@@ -543,7 +589,7 @@ window.addEventListener('keydown', (e) => {
 
 // touch: swipe up/down on the stage walks the story
 let touchY = null;
-window.addEventListener('touchstart', (e) => { touchY = e.target.closest('.panel-inner, .card') ? null : e.touches[0].clientY; }, { passive: true });
+window.addEventListener('touchstart', (e) => { touchY = modal() || e.target.closest('.panel-inner, .card') ? null : e.touches[0].clientY; }, { passive: true });
 window.addEventListener('touchend', (e) => {
   if (touchY == null) return;
   const dy = touchY - e.changedTouches[0].clientY;
@@ -666,6 +712,9 @@ async function start() {
   $('#loader').classList.add('done');
   document.body.classList.add('ready');
   if (stadium) stadium.lightsOn();
-  go(parse());
+  const first = parse();
+  go(first);
+  // ask once, and only people who arrive at the front door (shared links go straight in)
+  if (first.view === 'home' && !visitor.asked) setTimeout(() => { if (current.view === 'home' && !modal()) tickets.open(); }, 1500);
 }
 start();
