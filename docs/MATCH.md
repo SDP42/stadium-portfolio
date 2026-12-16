@@ -29,3 +29,13 @@ Velocity is eased, heading turns toward the direction of travel or toward the ba
 ## Penalties
 
 `penaltySetup()` places the ball on the spot, walks the striker to the run-up and sets the rival keeper in a ready crouch. `penaltyKick(aim)` runs the striker in, plays the kick, and has the keeper dive. The keeper reads the shot 40% of the time and otherwise guesses left, centre or right. A shot is wide if it misses the frame, saved if it is within the keeper's reach and low enough, and a goal otherwise.
+
+## Figures
+
+`src/people.js` builds everyone. A footballer is eleven painted meshes (hips, trunk, neck, head, and two each of thigh, shin, upper arm and forearm) turned from profiles, with joints at the hips, knees, chest, shoulders, elbows and neck. `Match.pose()` works out a target for every joint and eases towards it, so running, standing, juggling, kicking and the keeper's crouch blend without snapping. Step rate is tied to ground speed, which keeps planted feet from sliding.
+
+Shadows are one instanced draw: under floodlights each player throws four soft silhouettes, by day the sun throws one, and only where its light gets past the roof.
+
+## Open play and the kickabout
+
+With no player selected, `openPlay()` has the home side pass among themselves. In the kickabout `src/kickabout.js` owns the ball and the rules, and steers one agent through `match.control`.

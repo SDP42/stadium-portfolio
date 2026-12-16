@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 · December 2026
+- New people: players with faces, hair, proper kit and smooth, blended movement; spectators with arms that clap, wave and celebrate; staff and substitutes to match.
+- New light and ground: four floodlight shadows per player, natural turf, dark LED ribbons, a correct match ball.
+- Kickabout: take over the captain for sixty seconds, by keyboard or touch.
+- Match cameras, podium photos on the big screens, a souvenir matchday photo, and teams that pass the ball around.
+- Smoother camera and animation throughout.
+- Fixed a dark wedge in the corner of phone screens, and the trophy showing through the pitch.
+
 ## 1.9.0 · December 2026
 - Trophy room: eight podiums with Team Outliers, each with its photo, result and what was built. Filter by hackathon or ideathon, and step through the photos with the arrow keys.
 - MIRAGE and Stratify show the podium they earned on their own cards.

@@ -27,6 +27,7 @@ npm run build    # static site in dist/ (Vercel, Netlify or GitHub Pages)
 | `#/squad/<no>` | Player cam | Broadcast card per project. "Pass to" kicks the ball to the next player and the camera follows |
 | `#/squad/9` | Captain cam | **MIRAGE**, the best project: gold kit, armband, floodlights dim, spotlight, deep-dive card |
 | `#/goal` | Behind the striker | Shot, net bulge, confetti, fireworks, scoreboard flips to 1–0 |
+| `#/kickabout` | Behind the captain | **Kickabout**: sixty seconds in control of the captain against a pressing defence and a keeper. Keyboard or touch |
 | `#/penalty` | Penalty spot | **Shootout mini-game** against the BUGS FC keeper |
 | `#/about` | Players' tunnel | Profile, #17 kit, education (CGPA 9.70 · HSC 87.67% · SSC 93%) |
 | `#/honours` | Centre spot, trophy rises | **The trophy room**: eight podiums with photos, a filter and a viewer, then JPMC Code for Good, Secretary of DJS NSDC × Infomatrix, roles |
@@ -39,8 +40,8 @@ Scroll, swipe or use the arrow keys to walk the story (outside → inside → pl
 
 ## What makes it feel real
 - **Stadium twin (Etihad-style, modelled from photos):** drum towers with a sky-blue spiral stripe, cable-stayed masts and V-struts, a saddle roof with a grey metal band, wide glazed inner band and white fascia, a banded glass-and-metal facade, and a three-tier sky-blue bowl with the white LED band.
-- **Full house:** 26,000 instanced fans with an "SDP42" tifo mosaic, the Mexican wave, camera flashes and waving flags.
-- **Live match:** both XIs and a referee with articulated running animation. Players jog, press, face the ball, sprint onto passes and kick. The ball rolls with real spin, or lofts and bounces; the selected player does keepy-uppies.
+- **Full house:** 26,000 instanced fans with faces, hair, scarves and arms that clap, rise with the wave and go up for goals, an "SDP42" tifo mosaic, the Mexican wave, camera flashes and waving flags.
+- **Live match:** both XIs and a referee, sculpted with faces, hair, kit and boots. Every joint eases, strides match ground speed, heads follow the ball, floodlights throw four shadows per player and the home side passes the ball around by itself. Players jog, press, face the ball, sprint onto passes and kick. The ball rolls with real spin, or lofts and bounces; the selected player does keepy-uppies.
 - **Outside:** esplanade, approach path, marked car parks with parked cars, the academy stadium with its blue track, teal-roofed halls, brick terraces, trees, street lamps, fans walking in and ring-road traffic.
 - **Time of day and weather:** Day, Golden hour and Night crossfade sky, sun, clouds, fog, exposure, bloom, floodlights, lamps, windows and the facade. **Rain** adds falling streaks, an overcast sky, a wet glossy pitch and rain sound.
 - **Performance first:** no shadow maps or CSS blur over the canvas, merged and instanced geometry, a roof-accurate sun shadow computed in the pitch shader, and adaptive quality that sheds anti-aliasing, resolution and glow if frames run long. Holds 60 fps on an Apple M1.
@@ -53,10 +54,12 @@ Scroll, swipe or use the arrow keys to walk the story (outside → inside → pl
 - **Shortlist:** star any project, then email the list or copy it with links.
 - **Head to head:** compare two starters side by side, with the tools they share highlighted.
 - **Highlights:** a hands-free tour of the XI that ends with the goal. Pause, skip or leave at any time. With stadium sound on, the browser's own voice reads a line for each player.
+- **Match cameras:** TV, fan seat, goal line, drone and ball, from the stadium view.
+- **Matchday photo:** a souvenir picture with the visitor's name, made in the browser.
 - **Club news:** what changed and when, with a dot until it has been read.
 
 ## Scout mode (gamification)
-XP and levels (Academy → Reserves → First team → Captain → Club legend), 22 badges with toasts and a badge cabinet, progress for scouting all 11 projects, and the penalty shootout with your best score. Progress is stored in the visitor's browser.
+XP and levels (Academy → Reserves → First team → Captain → Club legend), 26 badges with toasts and a badge cabinet, progress for scouting all 11 projects, and the penalty shootout with your best score. Progress is stored in the visitor's browser.
 
 ## Editing content
 The résumé PDF is [`public/resume/Swayam_Panchal_Resume.pdf`](public/resume/Swayam_Panchal_Resume.pdf); replace that file to update it. Everything else lives in [`src/data.js`](src/data.js): `profile`, the starting XI (`squad`, with `captain: true` on the featured project), `bench`, `education`, `honours`, `roles`, `interests` and `skills`. Add a phone number and set `showPhone: true` to list it on the contact page. The full rules, and how to add a project, are in [docs/CONTENT.md](docs/CONTENT.md).
@@ -106,7 +109,8 @@ Every project has a detailed PDF in [`public/project-docs`](public/project-docs)
 | Scroll, arrow keys, Page Up/Down | Walk the story: outside, inside, players 1 to 11, goal |
 | `/` or Cmd/Ctrl+K | Open the scouting desk |
 | Esc | Zoom out one level, or close the desk, menu, badge cabinet or highlights |
-| Space | Shoot in the penalty shootout |
+| Space | Shoot in the penalty shootout; hold and let go to shoot in the kickabout |
+| Arrows or WASD, Shift | Run and sprint in the kickabout |
 | Tab | Every zone, link and button is reachable; a skip link jumps to the projects |
 
 
@@ -151,6 +155,9 @@ Vercel Web Analytics counts visits without cookies. Scout-mode progress, the mat
 | `src/trophies.js` | Trophy room wall, photo viewer and the honour line on project cards |
 | `src/reel.js` | Highlights tour and commentary |
 | `src/visitor.js` | Ticket, route progress, shortlist and read news, in the visitor's browser |
+| `src/people.js` | Footballers, staff and spectators: all the figure geometry |
+| `src/kickabout.js` | The kickabout game: controls, ball, press, keeper, camera |
+| `src/matchday.js` | Match cameras, podium photos on the big screens, souvenir photo |
 | `src/audio.js` | Synthesised stadium sound |
 | `src/style.css`, `src/desk.css` | Interface |
 | `src/data.js` | All content and project-document links |

@@ -34,3 +34,12 @@ On an Apple M1 at Retina resolution (device pixel ratio 2), headless Chrome with
 When frames stay comfortably fast for a few seconds at level 1, it raises the pixel ratio again (at most twice), so a brief hitch does not leave the site blurry. The pixel ratio also follows the display when the window moves between screens.
 
 Phones (coarse pointers) start lighter: pixel ratio 1, no multisampling, 9,000 fans and no rival team.
+
+## People and smoothness (2.0)
+
+- Spectators went from boxes to bodies with arms, at about 80 triangles and fewer vertices than before, because faces now share them.
+- The bowl is split into 12 sectors (6 on phones), so stands behind the camera are not drawn.
+- Frame times are averaged before they drive animation, and every ease is written as `1 - exp(-rate * dt)`, so motion feels the same at any frame rate.
+- Quality only drops when most frames in a second are slow, so a hitch while something loads no longer switches off anti-aliasing.
+- When multisampling is dropped, and always on phones, an FXAA pass smooths edges for a fraction of the cost.
+- Measured in headless Chrome on an Apple M1 at 1440×900, device pixel ratio 2: 59–60 fps on the home, stadium, squad, player and kickabout views, with 95% of frames within 17 ms.

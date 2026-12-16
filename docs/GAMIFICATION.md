@@ -46,8 +46,16 @@ Visitors earn XP for exploring and unlock badges. Progress is kept in the visito
 | ⚖️ Head to head | Compare two starters |
 | 🎬 Full ninety | Watch the highlights to the end |
 | 🎟️ Season ticket | Finish the route on your ticket |
+| 🎥 In the gallery | Switch to a match camera |
+| 📸 I was there | Take a matchday photo |
+| 👟 Off the bench | Score in the kickabout |
+| 🔥 Poacher | Score 5 in one kickabout |
 | 👑 Club legend | Unlock every other badge |
 
 ## Penalty shootout
 
 Five kicks against the BUGS FC keeper at `#/penalty`. Aim with the mouse (or tap) inside the goal and click or press Space. The best score is saved with the rest of the visitor's progress.
+
+## Kickabout
+
+Sixty seconds as the captain at `#/kickabout`. Arrows or WASD run, Shift sprints, and holding Space (or the Shoot button on a phone) loads a shot; steering as it leaves picks the corner. The two nearest defenders press, getting quicker as the goals go in, and the keeper narrows the angle before diving. A tackle or a lost ball restarts play. Each goal is worth 15 XP and the best score is kept with the rest of the visitor's progress.
