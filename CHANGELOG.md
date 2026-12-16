@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0 · December 2026
+- Match tickets: visitors pick a gate and follow a five-stop route made for them.
+- Scouting desk: search and filter all 22 projects, keep a shortlist to email or copy, compare two starters and read club news.
+- Highlights: a hands-free tour of the Starting XI with optional spoken commentary.
+- Bench projects have their own links, such as `#/bench/grip-guild`.
+- Four new badges, 22 in all.
+- Phones: the opening screen no longer runs off the right edge, and its text is easier to read.
+
 ## 1.7.0 · November 2026
 - VyaparAI (582 commits, 664 tests) joins the Starting XI at #11 left wing; WorldCupAI 2026 moves to the bench.
 - Grip Guild, Team Outliers' Eurogrip TORQ Challenge 4.0 build, joins the bench.
