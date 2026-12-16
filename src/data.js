@@ -324,11 +324,12 @@ export const passes = [
   { id: 'judge', gate: 'C', name: 'Judge', line: 'Hackathon builds and what they proved.', plan: [
     ['#/squad/9', 'MIRAGE, winner at D3COY'], ['#/squad/4', 'OHMEN, built for D3COY'], ['#/squad/2', 'NAMASTE, built for SIH'], ['#/squad/10', 'OpsDesk, built for TBO'], ['#/honours', 'The trophy room']] },
   { id: 'fan', gate: 'D', name: 'Football fan', line: 'Walk in, look around, take a penalty.', plan: [
-    ['#/stadium', 'Step inside the arena'], ['#/squad', 'See the 4-3-3'], ['#/bench/worldcupai-2026', 'Who wins the World Cup?'], ['#/penalty', 'Beat the keeper'], ['#/goal', 'Watch the winner']] },
+    ['#/stadium', 'Step inside the arena'], ['#/squad', 'See the 4-3-3'], ['#/bench/worldcupai-2026', 'Who wins the World Cup?'], ['#/kickabout', 'Play as the captain'], ['#/penalty', 'Beat the keeper']] },
 ];
 
 // Club news, newest first. The desk shows a dot until a visitor has read the latest item.
 export const news = [
+  { date: '2026-12-16', title: 'Boots on: play a kickabout', text: 'Take over the captain for sixty seconds, or watch the match from the TV gantry, the goal line or a drone.', href: '#/kickabout' },
   { date: '2026-12-16', title: 'The trophy room opens', text: "Eight podiums, with photos, including two in one weekend at IIT Bombay's E-Summit '26.", href: '#/honours' },
   { date: '2026-12-16', title: 'The scouting desk is open', text: 'Search all 22 projects, keep a shortlist, compare two starters, or sit back and watch the highlights.', href: '#/squad' },
   { date: '2026-11-25', title: 'VyaparAI signs at left wing', text: 'Decision support for small shops: 582 commits, 664 tests and a shirt in the Starting XI.', href: '#/squad/11' },

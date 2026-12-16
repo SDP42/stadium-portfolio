@@ -31,6 +31,10 @@ export const BADGES = [
   { id: 'shortlist', icon: '⭐', name: 'On the shortlist', hint: 'Star a project' },
   { id: 'headtohead', icon: '⚖️', name: 'Head to head', hint: 'Compare two starters' },
   { id: 'highlights', icon: '🎬', name: 'Full ninety', hint: 'Watch the highlights to the end' },
+  { id: 'director', icon: '🎥', name: 'In the gallery', hint: 'Switch to a match camera' },
+  { id: 'photo', icon: '📸', name: 'I was there', hint: 'Take a matchday photo' },
+  { id: 'kickabout', icon: '👟', name: 'Off the bench', hint: 'Score in the kickabout' },
+  { id: 'poacher', icon: '🔥', name: 'Poacher', hint: 'Score 5 in one kickabout' },
   { id: 'route', icon: '🎟️', name: 'Season ticket', hint: 'Finish the route on your ticket' },
   { id: 'legend', icon: '👑', name: 'Club legend', hint: 'Unlock every other badge' },
 ];
@@ -45,12 +49,13 @@ export class Scout {
     this.scouted = new Set(d.scouted || []);
     this.seen = new Set(d.seen || []);
     this.best = d.best || 0;
+    this.kickBest = d.kickBest || 0;
     this.onChange = onChange;
     this.streak = 0;
   }
 
   save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ xp: this.xp, badges: [...this.badges], scouted: [...this.scouted], seen: [...this.seen], best: this.best })); } catch { /* private mode */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ xp: this.xp, badges: [...this.badges], scouted: [...this.scouted], seen: [...this.seen], best: this.best, kickBest: this.kickBest })); } catch { /* private mode */ }
     this.onChange?.(this);
   }
 

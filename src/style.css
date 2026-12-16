@@ -270,7 +270,7 @@ a.sub-go:hover { color: var(--lime); }
 .goal { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; text-align: center; gap: 16px; pointer-events: none; opacity: 0; visibility: hidden; transition: .5s; padding: 0 16px; }
 .goal.show { opacity: 1; visibility: visible; }
 .goal.show .goal-cta { pointer-events: auto; }
-.goal-word { display: flex; font: 900 clamp(80px, 17vw, 260px)/.85 var(--display); font-stretch: 125%; color: var(--lime); text-shadow: 0 0 60px rgba(212, 255, 58, .55), 0 8px 0 #2a3a08; }
+.goal-word { display: flex; font: 900 clamp(48px, 13.4vw, 240px)/.85 var(--display); font-stretch: 125%; color: var(--lime); text-shadow: 0 0 60px rgba(212, 255, 58, .55), 0 8px 0 #2a3a08; }
 .goal-word span { display: inline-block; }
 .goal-word span:nth-child(even) { color: #fff; }
 .goal-sub { font-size: 13px; color: #fff; letter-spacing: .2em; }
@@ -519,14 +519,14 @@ body[data-view='penalty'] .scene-card { bottom: 64px; }
 .in-flight .view.active .panel-inner, .in-flight .view.active .card { opacity: 0; }
 
 .stinger { position: fixed; inset: 0; z-index: 85; pointer-events: none; overflow: hidden; }
-.stinger i { position: absolute; top: -20%; bottom: -20%; width: 110vw; left: -20vw; transform: translate3d(-120vw, 0, 0) skewX(-18deg); will-change: transform; }
+.stinger i { position: absolute; top: -20%; bottom: -20%; width: 110vw; left: -20vw; transform: translate3d(-120vw, 0, 0) skewX(-18deg); opacity: 0; }
 .stinger .s1 { background: var(--sky); }
 .stinger .s2 { background: var(--lime); }
 .stinger .s3 { background: #050b16; }
 .stinger.run .s1 { animation: wipe 1.05s cubic-bezier(.7, 0, .25, 1) both; }
 .stinger.run .s2 { animation: wipe 1.05s cubic-bezier(.7, 0, .25, 1) .07s both; }
 .stinger.run .s3 { animation: wipe 1.05s cubic-bezier(.7, 0, .25, 1) .14s both; }
-@keyframes wipe { 0% { transform: translate3d(-120vw, 0, 0) skewX(-18deg) } 45%, 55% { transform: translate3d(5vw, 0, 0) skewX(-18deg) } 100% { transform: translate3d(140vw, 0, 0) skewX(-18deg) } }
+@keyframes wipe { 0%, 99% { opacity: 1 } 100% { opacity: 0 } 0% { transform: translate3d(-120vw, 0, 0) skewX(-18deg) } 45%, 55% { transform: translate3d(5vw, 0, 0) skewX(-18deg) } 100% { transform: translate3d(140vw, 0, 0) skewX(-18deg) } }
 .st-crest { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: #050b16; font: 900 44px var(--display); opacity: 0; transform: scale(.4) rotate(-90deg); }
 .stinger.run .st-crest { animation: crest 1.05s cubic-bezier(.3, 1.4, .5, 1) .1s both; }
 @keyframes crest { 0% { opacity: 0; transform: scale(.4) rotate(-90deg) } 35%, 60% { opacity: 1; transform: scale(1) rotate(0) } 100% { opacity: 0; transform: scale(1.6) rotate(20deg) } }

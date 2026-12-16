@@ -150,7 +150,12 @@
       <p class="mono small">Drag to look around · scroll to kick off · Esc to zoom out</p>
       <div class="caption-cta">
         <button class="btn btn-ghost" id="waveBtn">Start a Mexican wave 🌊</button>
-        <a href="#/penalty" data-link class="btn btn-primary">Take penalties ⚽</a>
+        <a href="#/kickabout" data-link class="btn btn-primary">Play a kickabout</a>
+        <a href="#/penalty" data-link class="btn btn-ghost">Take penalties</a>
+        <button class="btn btn-ghost" id="photoBtn" type="button">Take a photo</button>
+      </div>
+      <div class="cam-row" id="camRow" role="group" aria-label="Match camera">
+        <button type="button" data-cam="wide">Wide</button><button type="button" data-cam="tv">TV</button><button type="button" data-cam="seat">Fan seat</button><button type="button" data-cam="goal">Goal line</button><button type="button" data-cam="drone">Drone</button><button type="button" data-cam="ball">Ball</button>
       </div>
     </div>
   </section>
@@ -298,7 +303,25 @@
     <div class="pen-end" id="penEnd">
       <p class="eyebrow mono">FULL TIME</p>
       <h2 class="h2" id="penResult"></h2>
-      <div class="row-cta"><button class="btn btn-primary" id="penAgain">Go again ⚽</button><a href="#/stadium" data-link class="btn btn-ghost">Back to the stadium</a></div>
+      <div class="row-cta"><button class="btn btn-primary" id="penAgain">Go again ⚽</button><a href="#/kickabout" data-link class="btn btn-ghost">Play a kickabout</a><a href="#/stadium" data-link class="btn btn-ghost">Back to the stadium</a></div>
+    </div>
+  </section>
+
+  <!-- KICKABOUT: steer the captain -->
+  <section class="view view-penalty view-kick" data-view="kickabout" aria-label="Kickabout">
+    <div class="pen-hud ka-hud">
+      <div class="pen-score"><span>Goals <b id="kaGoals">0</b></span><span class="ka-time"><b id="kaTime">60</b>s</span><span>Best <b id="kaBest">0</b></span></div>
+      <i class="ka-power"><i id="kaPower"></i></i>
+      <p class="small ka-keys">Arrows or WASD to run, Shift to sprint. Hold Space to load a shot, let go to strike. Steer as you shoot to pick a corner.</p>
+      <p class="small ka-touch">Drag the stick to run. Hold Shoot, then let go.</p>
+    </div>
+    <div class="pen-flash" id="kaSay" aria-live="polite"></div>
+    <div class="ka-pad" id="kaPad" aria-hidden="true"><i id="kaKnob"></i></div>
+    <button type="button" class="ka-shoot" id="kaShoot">Shoot</button>
+    <div class="pen-end" id="kaEnd">
+      <h2 class="h2" id="kaResult"></h2>
+      <p id="kaNote"></p>
+      <div class="row-cta"><button class="btn btn-primary" id="kaAgain">Play again</button><a href="#/squad/9" data-link class="btn btn-ghost">Meet the captain</a><a href="#/stadium" data-link class="btn btn-ghost">Back to the stadium</a></div>
     </div>
   </section>
 
@@ -344,6 +367,18 @@
       </div>
     </div>
     <button type="button" class="cab-close" id="winClose" aria-label="Close">×</button>
+  </dialog>
+
+  <!-- Souvenir photo -->
+  <dialog class="photo-box" id="photoBox" aria-labelledby="photoTitle">
+    <canvas id="photoOut" role="img" aria-label="Your matchday photo"></canvas>
+    <form id="photoForm">
+      <h2 class="h3" id="photoTitle">Your matchday photo</h2>
+      <label>Name on the photo<input id="photoName" maxlength="28" autocomplete="name" placeholder="Your name" /></label>
+      <div class="row-cta"><button class="btn btn-primary" type="submit">Download</button><button class="btn btn-ghost" type="button" id="photoShare" hidden>Share</button></div>
+      <p class="small">Made in your browser. Your name isn't sent anywhere.</p>
+    </form>
+    <button type="button" class="cab-close" id="photoClose" aria-label="Close">×</button>
   </dialog>
 
   <!-- Scouting desk: search, shortlist, head to head, club news -->

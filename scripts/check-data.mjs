@@ -20,7 +20,7 @@ range('bench tagline', bench.map((b) => [b.title, b.tagline.length]), 76, 88);
   else if (!existsSync(new URL(`../public${doc}`, import.meta.url))) errors.push(`${p.title}: ${doc} is missing`);
 });
 
-const routes = new Set(['#/stadium', '#/squad', '#/goal', '#/skills', '#/about', '#/honours', '#/bench', '#/resume', '#/penalty', '#/contact', ...allProjects.map((p) => p.href)]);
+const routes = new Set(['#/stadium', '#/squad', '#/goal', '#/skills', '#/about', '#/honours', '#/bench', '#/resume', '#/penalty', '#/kickabout', '#/contact', ...allProjects.map((p) => p.href)]);
 allProjects.forEach((p) => { if (!THEMES.includes(p.theme)) errors.push(`${p.title}: no valid theme`); });
 if (new Set(allProjects.map((p) => p.slug)).size !== allProjects.length) errors.push('Project slugs must be unique');
 passes.forEach((v) => v.plan.forEach(([href]) => { if (!routes.has(href)) errors.push(`${v.name} pass: ${href} is not a route`); }));

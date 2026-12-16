@@ -9,6 +9,8 @@ import { Scout, BADGES, LEVELS, toast } from './game.js';
 import { visitor } from './visitor.js';
 import { createDesk, createTickets, starButton } from './desk.js';
 import { createTrophies, honourLine } from './trophies.js';
+import { createKickabout } from './kickabout.js';
+import { createMatchday } from './matchday.js';
 import { createReel } from './reel.js';
 import { allProjects, slugOf, profile, squad, bench, skills, education, honours, roles, interests, projectDoc } from './data.js';
 
@@ -191,7 +193,7 @@ function frame(pos, focus, side = 'center', amount = 0.22) {
 function playerShot(i) {
   const [x, z] = squad[i].at;
   const a = -z / 42;
-  return frame([x - Math.cos(a) * 12.5, 5.2, z + Math.sin(a) * 12.5 + 3], [x, 2.2, z], 'left', 0.2);
+  return frame([x - Math.cos(a) * 8.4, 3.1, z + Math.sin(a) * 8.4 + 2.6], [x, 1.35, z], 'left', 0.2);
 }
 
 const VIEWS = {
@@ -206,6 +208,7 @@ const VIEWS = {
   bench:   { shot: () => frame([24, 5, 29], [12, 1.5, 42.5], 'left', 0.2), fov: 46, shell: ['#62c8ff', '#d4ff3a', 0.4], parent: 'stadium', crumb: 'The dugout · Bench' },
   resume:  { shot: () => frame([-40, 22, 4], [-80, 33, 0], 'right', 0.26), fov: 42, shell: ['#62c8ff', '#ffffff', 0.4], parent: 'stadium', crumb: 'Big screen · Résumé' },
   penalty: { shot: () => ({ pos: [33.2, 2.5, 0], target: [52.5, 1.3, 0] }), fov: 38, shell: ['#62c8ff', '#d4ff3a', 1], parent: 'stadium', crumb: 'Penalty spot · Shootout' },
+  kickabout: { shot: () => ({ pos: [-5, 5.4, 0], target: [15, 0.9, 0] }), fov: 52, shell: ['#f3c75a', '#62c8ff', 1], parent: 'stadium', crumb: 'On the pitch · Kickabout' },
   contact: { shot: () => frame([8, 7, -26], [0, 24, -75], 'right', 0.2), fov: 44, shell: ['#62c8ff', '#ffffff', 1], parent: 'stadium', crumb: 'Press box · Contact' },
 };
 
@@ -223,6 +226,7 @@ const SCENES = {
   bench: ['The dugout', 'Substitutes: earlier-stage projects warming up.'],
   contact: ['Press box', 'The transfer window is open. Get in touch.'],
   resume: ['The contract', 'The big screen switches to the résumé. Download it or read it here.'],
+  kickabout: ['Kickabout', 'You are the captain. Sixty seconds, one keeper, ten defenders.'],
   penalty: ['Penalty shootout', 'Five kicks against the BUGS FC keeper. Aim with the mouse, click to shoot.'],
 };
 let sceneNo = 0;
@@ -246,6 +250,7 @@ const HOTSPOTS = [
   { view: 'skills', href: '#/skills', title: 'Big Screen', sub: 'Skills & stats', at: () => stadium.anchors.skills },
   { view: 'bench', href: '#/bench', title: 'The Dugout', sub: 'More projects', at: () => stadium.anchors.bench },
   { view: 'penalty', href: '#/penalty', title: 'Penalty Spot', sub: 'Play the shootout', at: () => new THREE.Vector3(41.5, 1, 0) },
+  { view: 'kickabout', href: '#/kickabout', title: 'Kickabout', sub: 'Play as the captain', at: () => new THREE.Vector3(18, 1, -24) },
   { view: 'contact', href: '#/contact', title: 'Press Box', sub: 'Contact me', at: () => stadium.anchors.contact },
 ];
 const HOME_HOT = [{ view: 'stadium', href: '#/stadium', title: 'Enter', sub: 'Step inside the arena', at: () => new THREE.Vector3(0, 46, -20) }];
@@ -267,6 +272,13 @@ const scout = new Scout({ onChange: renderHud });
 const audio = new StadiumAudio();
 if (stadium) stadium.onFirework = () => audio.boom();
 let busy = false;
+const matchday = createMatchday({ stadium, scout, reduced, inStadium: () => ['stadium', 'honours'].includes(current.view) });
+const kick = stadium ? createKickabout({ stadium, audio, bestScore: () => scout.kickBest, onEnd: (goals) => {
+  if (goals) { scout.add(goals * 15, `${goals} in the kickabout`); scout.award('kickabout'); }
+  if (goals >= 5) scout.award('poacher');
+  if (goals > scout.kickBest) { scout.kickBest = goals; scout.save(); }
+} }) : null;
+if (stadium) { stadium.onStep = kick.update; stadium.wideShot = { ...VIEWS.stadium.shot(), fov: VIEWS.stadium.fov, orbit: reduced ? 0 : VIEWS.stadium.orbit }; }
 const desk = createDesk({ scout });
 const tickets = createTickets({ onChoose: (pass) => { renderPlan(); navigate(pass.plan[0][0]); } });
 createTrophies();
@@ -320,7 +332,7 @@ async function go(route) {
   showScene(route.view);
   if (!stadium) return;
   // cinematic dressing for the move: stinger wipe between worlds, letterbox for every flight
-  const crossing = prev.view && ((prev.view === 'home') !== (route.view === 'home') || ['goal', 'penalty'].includes(route.view));
+  const crossing = prev.view && ((prev.view === 'home') !== (route.view === 'home') || ['goal', 'penalty', 'kickabout'].includes(route.view));
   if (crossing && !reduced) stinger();
   if (prev.view && !reduced) {
     $('#lbText').textContent = `CAM ${String(sceneNo).padStart(2, '0')} → ${(SCENES[route.view] || [''])[0].toUpperCase()}`;
@@ -330,7 +342,10 @@ async function go(route) {
   if (route.view !== prev.view || route.i !== prev.i) audio.whoosh(route.view === 'player' && prev.view === 'player' ? 1.1 : 1.8);
   if (route.view === 'player' && prev.view !== 'player') audio.whistle();
   if (route.view === 'stadium' && !firstEntry) { firstEntry = true; setTimeout(() => stadium.launchFireworks(9), 1400); }
-  stadium.setMarkers(!['goal', 'penalty'].includes(route.view));
+  matchday.stopCamera();
+  if (route.view !== 'kickabout') kick.stop();
+  stadium.match.auto = !['goal', 'penalty', 'kickabout'].includes(route.view);
+  stadium.setMarkers(!['goal', 'penalty', 'kickabout'].includes(route.view));
   stadium.showTrophy(route.view === 'honours');
   stadium.setActivePlayer(route.view === 'player' ? route.i : -1);
   const isCaptain = route.view === 'player' && squad[route.i].captain;
@@ -377,6 +392,10 @@ async function go(route) {
     stadium.launchFireworks(14);
     celebrate();
     scout.award('golazo');
+  } else if (route.view === 'kickabout') {
+    await flight;
+    document.body.classList.remove('in-flight');
+    if (current === route) kick.start();
   } else if (route.view === 'penalty') {
     stadium.penaltySetup();
     await flight;
@@ -636,6 +655,7 @@ window.addEventListener('pointermove', (e) => {
   stadium.setMouse(nx, ny);
   if (down && ['home', 'stadium'].includes(current.view)) {
     stadium.dragging = true;
+    if (stadium.director) matchday.stopCamera();
     stadium.nudge(-(e.clientX - down.x) * 0.004, (e.clientY - down.y) * 0.0015);
     down.x = e.clientX; down.y = e.clientY; down.moved = true;
   }
@@ -686,7 +706,7 @@ function loop() {
   if (!stadium) return;
   stadium.update();
   // hotspots follow their 3D anchors
-  const showHot = ['stadium', 'home'].includes(current.view) && !busy;
+  const showHot = ['stadium', 'home'].includes(current.view) && !busy && !stadium.director;
   hotEls.forEach((h) => {
     const visible = showHot && (h.home ? current.view === 'home' : current.view === 'stadium');
     if (!visible) { if (h.shown) { h.el.classList.remove('show'); h.shown = false; } return; } // skip the projection math entirely
