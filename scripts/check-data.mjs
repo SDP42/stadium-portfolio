@@ -1,6 +1,6 @@
 // Checks src/data.js before every build: required fields, matching description lengths
 // (the site's cards are designed around them) and a project document for every project.
-import { squad, bench, projectDoc } from '../src/data.js';
+import { squad, bench, projectDoc, THEMES, allProjects, passes, news } from '../src/data.js';
 import { existsSync } from 'node:fs';
 
 const errors = [];
@@ -18,6 +18,15 @@ range('bench tagline', bench.map((b) => [b.title, b.tagline.length]), 76, 88);
   const doc = projectDoc(p.title);
   if (!doc) errors.push(`${p.title}: no project document mapped`);
   else if (!existsSync(new URL(`../public${doc}`, import.meta.url))) errors.push(`${p.title}: ${doc} is missing`);
+});
+
+const routes = new Set(['#/stadium', '#/squad', '#/goal', '#/skills', '#/about', '#/honours', '#/bench', '#/resume', '#/penalty', '#/contact', ...allProjects.map((p) => p.href)]);
+allProjects.forEach((p) => { if (!THEMES.includes(p.theme)) errors.push(`${p.title}: no valid theme`); });
+if (new Set(allProjects.map((p) => p.slug)).size !== allProjects.length) errors.push('Project slugs must be unique');
+passes.forEach((v) => v.plan.forEach(([href]) => { if (!routes.has(href)) errors.push(`${v.name} pass: ${href} is not a route`); }));
+news.forEach((n, i) => {
+  if (!routes.has(n.href)) errors.push(`News "${n.title}": ${n.href} is not a route`);
+  if (Number.isNaN(Date.parse(n.date)) || (i && n.date > news[i - 1].date)) errors.push(`News "${n.title}": dates must be valid and newest first`);
 });
 
 if (errors.length) { console.error('data check failed:\n  ' + errors.join('\n  ')); process.exit(1); }

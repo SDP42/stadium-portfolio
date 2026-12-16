@@ -262,3 +262,54 @@ export const skills = [
   { k: 'Engineering', v: ['Python', 'FastAPI', 'React', 'TypeScript', 'Docker', 'Git'] },
 ];
 
+
+// Themes drive the filters in the scouting desk. Every project has exactly one.
+export const THEMES = ['Security', 'Finance & business', 'Health', 'Education', 'Operations', 'Data & AI', 'Sport'];
+const themeOf = {
+  'MIRAGE': 'Security', 'OHMEN': 'Security', 'DriftWard': 'Security',
+  'MERIDIAN': 'Finance & business', 'VyaparAI': 'Finance & business', 'East Coast Freight Desk': 'Finance & business', 'Stratify': 'Finance & business', 'Grip Guild': 'Finance & business',
+  'NAMASTE × ICD-11': 'Health', 'Medical AI · Chest X-ray': 'Health',
+  'Learnova V2': 'Education', 'Learnova IPD': 'Education',
+  'Elevate 1.0': 'Operations', 'OpsDesk': 'Operations', 'Smart Resort 360': 'Operations', 'HackNova L5614': 'Operations',
+  'DataPilot': 'Data & AI', 'BrainMapAI': 'Data & AI', 'Parallel': 'Data & AI', 'CityPulse AI': 'Data & AI',
+  'WorldCupAI 2026': 'Sport', 'Football Analytics': 'Sport',
+};
+
+// Extra words people search for that the cards do not spell out.
+export const searchWords = {
+  'MIRAGE': 'fraud scam phishing deepfake audio cybersecurity', 'OHMEN': 'cybersecurity infrastructure power grid', 'DriftWard': 'cybersecurity iam prompt injection',
+  'NAMASTE × ICD-11': 'sih healthcare medical ayurveda', 'East Coast Freight Desk': 'sih shipping logistics forecasting', 'Medical AI · Chest X-ray': 'healthcare computer vision cnn',
+  'VyaparAI': 'retail forecasting business intelligence', 'MERIDIAN': 'stock market trading llm', 'Stratify': 'stock market trading', 'Grip Guild': 'loyalty marketing hackathon',
+  'Learnova V2': 'edtech powerpoint llm generative ai', 'Learnova IPD': 'edtech powerpoint llm generative ai', 'BrainMapAI': 'knowledge graph rag research', 'DataPilot': 'automl machine learning',
+  'OpsDesk': 'helpdesk ticketing travel hackathon', 'Elevate 1.0': 'web app full stack', 'HackNova L5614': 'logistics delivery', 'Smart Resort 360': 'hotel chatbot llm', 'Parallel': 'notifications focus machine learning hackathon',
+  'WorldCupAI 2026': 'football fifa machine learning', 'Football Analytics': 'soccer computer vision', 'CityPulse AI': 'city government geospatial',
+};
+
+export const slugOf = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// Every project in one list, with the route that opens it.
+export const allProjects = [
+  ...squad.map((p) => ({ ...p, starter: true, href: `#/squad/${p.no}`, theme: themeOf[p.title], slug: slugOf(p.title) })),
+  ...bench.map((p) => ({ ...p, starter: false, href: `#/bench/${slugOf(p.title)}`, theme: themeOf[p.title], slug: slugOf(p.title) })),
+];
+
+// Match tickets: each visitor type gets a short route through the stadium.
+export const passes = [
+  { id: 'recruiter', gate: 'A', name: 'Recruiter', line: 'The best work, the résumé, then a chat.', plan: [
+    ['#/squad/9', 'Meet the captain, MIRAGE'], ['#/squad/11', 'VyaparAI, the biggest build'], ['#/honours', 'Honours and roles'], ['#/resume', 'Read the résumé'], ['#/contact', 'Get in touch']] },
+  { id: 'engineer', gate: 'B', name: 'Engineer', line: 'Architecture, tests and the stack.', plan: [
+    ['#/squad/10', 'OpsDesk: explainable engines'], ['#/squad/11', 'VyaparAI: 664 tests'], ['#/squad/5', 'DataPilot: typed contracts'], ['#/squad/8', 'Learnova V2: 700+ tests'], ['#/skills', 'The full toolkit']] },
+  { id: 'judge', gate: 'C', name: 'Judge', line: 'Hackathon builds and what they proved.', plan: [
+    ['#/squad/9', 'MIRAGE, built for D3COY'], ['#/squad/4', 'OHMEN, built for D3COY'], ['#/squad/2', 'NAMASTE, built for SIH'], ['#/squad/10', 'OpsDesk, built for TBO'], ['#/honours', 'Honours and roles']] },
+  { id: 'fan', gate: 'D', name: 'Football fan', line: 'Walk in, look around, take a penalty.', plan: [
+    ['#/stadium', 'Step inside the arena'], ['#/squad', 'See the 4-3-3'], ['#/bench/worldcupai-2026', 'Who wins the World Cup?'], ['#/penalty', 'Beat the keeper'], ['#/goal', 'Watch the winner']] },
+];
+
+// Club news, newest first. The desk shows a dot until a visitor has read the latest item.
+export const news = [
+  { date: '2026-12-16', title: 'The scouting desk is open', text: 'Search all 22 projects, keep a shortlist, compare two starters, or sit back and watch the highlights.', href: '#/squad' },
+  { date: '2026-11-25', title: 'VyaparAI signs at left wing', text: 'Decision support for small shops: 582 commits, 664 tests and a shirt in the Starting XI.', href: '#/squad/11' },
+  { date: '2026-11-25', title: 'Grip Guild joins the bench', text: "Team Outliers' build for the Eurogrip TORQ Challenge 4.0, with a live site.", href: '#/bench/grip-guild' },
+  { date: '2026-11-17', title: 'Every project now has a document', text: 'Approach, architecture, results and limits, to read online or download as a PDF.', href: '#/squad' },
+  { date: '2026-11-17', title: 'OpsDesk and MERIDIAN make the XI', text: 'A travel-ops control tower at number 10 and a paper-trading desk on the right wing.', href: '#/squad/10' },
+];
