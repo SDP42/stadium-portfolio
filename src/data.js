@@ -15,7 +15,7 @@ export const profile = {
 };
 
 export const education = [
-  { years: '2024 – 2028', school: 'Dwarkadas J. Sanghvi College of Engineering', detail: 'B.Tech, Artificial Intelligence & Data Science · Mumbai University', score: '9.70', unit: 'CGPA / 10' },
+  { years: '2024 – 2028', school: 'Dwarkadas J. Sanghvi College of Engineering', detail: 'B.Tech, Artificial Intelligence & Data Science · Mumbai University · SGPA 10 in semester 5', score: '9.75', unit: 'CGPA / 10' },
   { years: '2024', school: 'Vidyaniketan Junior College of Commerce and Science', detail: 'HSC · Maharashtra State Board', score: '87.67', unit: '%' },
   { years: '2022', school: 'Shree Siddhi Vinayagar English High School', detail: 'SSC · Maharashtra State Board', score: '93', unit: '%' },
 ];
@@ -329,6 +329,7 @@ export const passes = [
 
 // Club news, newest first. The desk shows a dot until a visitor has read the latest item.
 export const news = [
+  { date: '2026-12-30', title: 'A perfect semester', text: 'SGPA 10 out of 10 in semester 5, which takes the CGPA to 9.75.', href: '#/about' },
   { date: '2026-12-16', title: 'Boots on: play a kickabout', text: 'Take over the captain for sixty seconds, or watch the match from the TV gantry, the goal line or a drone.', href: '#/kickabout' },
   { date: '2026-12-16', title: 'The trophy room opens', text: "Eight podiums, with photos, including two in one weekend at IIT Bombay's E-Summit '26.", href: '#/honours' },
   { date: '2026-12-16', title: 'The scouting desk is open', text: 'Search all 22 projects, keep a shortlist, compare two starters, or sit back and watch the highlights.', href: '#/squad' },
