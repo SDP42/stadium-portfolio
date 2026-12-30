@@ -41,7 +41,7 @@ function fillContent() {
     `<a href="#/squad/${p.no}" data-link style="--x:${(p.at[0] + 52.5) / 105};--y:${(p.at[1] + 34) / 68}" aria-label="#${p.no} ${p.title}"><span>${p.no}</span></a>`
   ).join('') + '<i class="f-goal"></i><i class="f-mid"></i>';
 
-  $('#stats').innerHTML = [['9.70', 'CGPA / 10'], ['5×', 'Hackathon wins'], ['4×', 'Ideathon podiums'], [`${profile.repos}`, 'Public repos']]
+  $('#stats').innerHTML = [['9.75', 'CGPA / 10'], ['5×', 'Hackathon wins'], ['4×', 'Ideathon podiums'], [`${profile.repos}`, 'Public repos']]
     .map(([v, l]) => `<div class="stat"><b data-count="${v}">${v}</b><span class="mono">${l}</span></div>`).join('');
   $('#skills').innerHTML = skills.map((s, i) => `
     <div class="skill" style="--i:${i}"><h4 class="mono">${s.k}</h4><div class="chips">${s.v.map((x) => `<span>${x}</span>`).join('')}</div></div>`).join('');
@@ -92,7 +92,7 @@ function fillContent() {
     location.href = `mailto:${profile.email}?subject=${encodeURIComponent('Hello from your portfolio · ' + f.get('name'))}&body=${encodeURIComponent(body)}`;
   });
 
-  const items = ['SDP42 FC take the field', 'CGPA 9.70 / 10', '5× hackathon winner', '4× ideathon podiums', "Two podiums in one weekend at IIT Bombay's E-Summit '26", 'JPMC Code for Good',
+  const items = ['SDP42 FC take the field', 'CGPA 9.75 / 10', 'Semester 5: a perfect 10 SGPA', '5× hackathon winner', '4× ideathon podiums', "Two podiums in one weekend at IIT Bombay's E-Summit '26", 'JPMC Code for Good',
     'Secretary · DJS NSDC × Infomatrix', 'MIRAGE: 41/42 laundered voice deepfakes caught', 'Learnova: 700+ tests',
     'Elevate 1.0: 700+ registrations', 'OpsDesk: 472 commits', 'VyaparAI: 582 commits, 664 tests', `${allProjects.length} project documents to read or download`, 'MERIDIAN: sixteen agents, five defence layers', 'Transfer window: OPEN', 'Penalty shootout: can you beat the BUGS FC keeper?', 'Scout all 11 to unlock the full report'];
   const row = items.map((t) => `<span>${t}</span><i>◆</i>`).join('');
@@ -167,6 +167,7 @@ try {
   // quality follows the device (touch = phone/tablet GPU), not the window width
   stadium = new Stadium($('#stage'), { mobile: matchMedia('(pointer: coarse)').matches });
   stadium.addPlayers(squad);
+  if (reduced) stadium.motionBlur = 0;
   if (import.meta.env.DEV) {
     window.__stadium = stadium;
     if (location.search.includes('nolag')) gsap.ticker.lagSmoothing(0); // headless screenshot runs

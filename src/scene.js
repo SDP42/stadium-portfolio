@@ -12,6 +12,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Match, BALL_R } from './match.js';
 import { spectatorGeometry, staffGeometry } from './people.js';
+import { createBaker, lightWithBake, BAKED } from './bake.js';
 import gsap from 'gsap';
 
 const TAU = Math.PI * 2;
@@ -68,6 +69,21 @@ const SHELL = { A: 120, B: 101, n: 4 };
 const roofOutY = (t) => 45.5 + 6.5 * Math.abs(Math.sin(t)) ** 3;
 const roofInY = (t) => 47.5 + 3.5 * Math.abs(Math.sin(t)) ** 3;
 
+// Exponential-squared fog for hand-written shaders, matching what three.js does to its own.
+// 1 / gl_FragCoord.w is the distance along the view, so no extra varying is needed.
+function hazy(material) {
+  material.fragmentShader = 'uniform vec3 uFogC; uniform float uFogD;\n' + material.fragmentShader.replace(/\}\s*$/, 'float fd = uFogD / gl_FragCoord.w; gl_FragColor.rgb = mix(uFogC, gl_FragColor.rgb, exp(-fd * fd)); }');
+  return material;
+}
+
+// Reads the planar reflection (see renderMirror). `blur` is a mip level: grass scatters, puddles do not.
+const MIRROR = `
+  uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrorOn;
+  vec3 mirrored(vec3 w, vec2 wobble, float blur) {
+    vec4 p = uMirrorM * vec4(w, 1.);
+    return min(textureLod(uMirror, clamp(p.xy / p.w + wobble, .002, .998), blur).rgb, vec3(1.6));
+  }`;
+
 export class Stadium {
   constructor(canvas, { mobile = false } = {}) {
     this.mobile = mobile;
@@ -79,7 +95,7 @@ export class Stadium {
     this.renderer.toneMappingExposure = 1.05;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x05080d, 0.0011);
+    this.scene.fog = new THREE.FogExp2(0x070c15, 0.0014);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.3, 4000);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -94,6 +110,9 @@ export class Stadium {
       uDusk: { value: 0 },     // golden-hour tint
       uRain: { value: 0 },     // weather
       uCam: { value: new THREE.Vector3() },
+      uFogC: { value: this.scene.fog.color },
+      uFogD: { value: this.scene.fog.density },
+      uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 },
     };
     this.shellColor = { a: new THREE.Color('#62c8ff'), b: new THREE.Color('#62c8ff'), chase: 0, power: 0 };
 
@@ -101,6 +120,7 @@ export class Stadium {
     this.players = [];
     this.netLines = null;
 
+    this.baker = createBaker({ se, opening: ROOF_OPEN, roofY: roofInY, stand: STAND, bowl: BOWL });
     this.buildSky();
     this.buildGround();
     this.buildPitch();
@@ -116,6 +136,10 @@ export class Stadium {
     this.buildScreen();
     this.buildConfetti();
     this.buildFireworks();
+    // every hand-written surface takes the same fog as the rest
+    const seen = new Set();
+    this.scene.traverse((o) => { const m = o.material; if (m?.isShaderMaterial && m.uniforms.uFogD && m.fog !== false && m.blending === THREE.NormalBlending && !seen.has(m)) { seen.add(m); hazy(m); } });
+    this.buildMirror();
     this.buildPost();
 
     // Camera rig state: base pose + transient effects
@@ -204,9 +228,9 @@ export class Stadium {
     const g = new THREE.Mesh(
       new THREE.CircleGeometry(1800, 96),
       new THREE.ShaderMaterial({
-        uniforms: this.uniforms, fog: false,
+        uniforms: this.uniforms,
         vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-        fragmentShader: `varying vec3 vW; uniform float uLights, uDay, uRain;
+        fragmentShader: `varying vec3 vW; uniform vec3 uCam; uniform float uLights, uDay, uRain, uTime; ${MIRROR}
           float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
           float cp(vec2 p, vec2 c, vec2 h){ vec2 q = abs(p - c) - h; return step(max(q.x, q.y), 0.); }
           void main(){
@@ -240,12 +264,22 @@ export class Stadium {
             nightC *= 1. - smoothstep(600., 1700., d);
             vec3 gc = mix(nightC, dayC, uDay);
             gc *= 1. - uRain * .35;
+            // polished paving at night, puddles in the rain
+            if (uMirrorOn > .001 && d < 420.) {
+              float f = pow(1. - abs(normalize(uCam - vW).y), 2.);
+              vec2 pc = p * .09; vec2 pi = floor(pc), pf = fract(pc); pf = pf * pf * (3. - 2. * pf);
+              float pool = smoothstep(.42, .6, mix(mix(hash(pi), hash(pi + vec2(1, 0)), pf.x), mix(hash(pi + vec2(0, 1)), hash(pi + vec2(1, 1)), pf.x), pf.y));
+              float k = paved * uMirrorOn * mix(.1 + .34 * f, .16 + .66 * f, uRain) * mix(1. - uDay * .75, 1., uRain) * mix(1. - tile * .5, .25 + .75 * pool, uRain);
+              vec2 wob = vec2(sin(p.x * 3. + uTime * 5.), sin(p.y * 3.4 + uTime * 4.)) * .0016 * uRain;
+              gc = mix(gc, mirrored(vW, wob, mix(1.6, .4 + (1. - pool) * 3., uRain)), k);
+            }
             gl_FragColor = vec4(gc, 1.);
           }`,
       })
     );
     g.rotation.x = -Math.PI / 2;
     g.position.y = -0.05;
+    this.ground = g;
     this.scene.add(g);
     this.buildSurroundings();
   }
@@ -486,9 +520,9 @@ export class Stadium {
       }
     });
     this.pitchMat = new THREE.ShaderMaterial({
-      uniforms: { ...this.uniforms, map: { value: tex }, uSun: { value: this.sunDir }, uSpot: { value: new THREE.Vector3(0, 0, 0) } },
+      uniforms: { ...this.uniforms, map: { value: tex }, uSun: { value: this.sunDir }, uSpot: { value: new THREE.Vector3(0, 0, 0) }, uBake: { value: this.baker.pitch() } },
       vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `varying vec2 vUv; varying vec3 vW; uniform sampler2D map; uniform vec3 uSun, uCam, uSpot; uniform float uLights, uDay, uDusk, uRain;
+      fragmentShader: `varying vec2 vUv; varying vec3 vW; uniform sampler2D map, uBake; ${MIRROR} uniform vec3 uSun, uCam, uSpot; uniform float uLights, uDay, uDusk, uRain;
         float hs(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
         void main(){
@@ -497,9 +531,10 @@ export class Stadium {
           vec2 hit = abs(vW.xz + uSun.xz / max(uSun.y, .05) * 49.) / vec2(${ROOF_OPEN.A}., ${ROOF_OPEN.B}.);
           hit *= hit;
           float sun = smoothstep(1.12, .9, sqrt(sqrt(dot(hit, hit))));
-          // floodlights are strongest mid-pitch and fall off toward the corners
-          float flood = (.07 + uLights * 1.05) * (1.05 - .14 * smoothstep(30., 70., length(vW.xz * vec2(.8, 1.2))));
-          float dayL = mix(.5, 1.25, sun);
+          // floodlight and open sky come from the bake; the sun moves, so it stays live
+          vec3 bk = texture2D(uBake, vec2(vW.x / 116., vW.z / 78.) + .5).rgb;
+          float flood = (.07 + uLights * 1.05) * (.2 + .84 * bk.g);
+          float dayL = .16 + .62 * bk.r + sun * .72;
           vec3 L = vec3(mix(flood, dayL, uDay)) * mix(vec3(1.), vec3(1.2, .9, .68), uDusk * sun);
           // mown stripes read light or dark depending on which way you look along them
           float stripe = mod(floor(vUv.x * 14.), 2.) * 2. - 1.;
@@ -516,17 +551,20 @@ export class Stadium {
             c += vec3(.05, .07, .015) * smoothstep(.72, .95, blades) * near;
           }
           c *= L * (1. - uRain * .15);
-          if (uRain > .01) {
-            float f = pow(1. - abs(normalize(uCam - vW).y), 3.);
-            c += vec3(.5, .55, .65) * f * uRain * .3 * flood;
-          }
           c = min(c, vec3(.74, .78, .76)); // painted lines are paint, not neon
+          // a watered pitch: the boards and stands smear across it, far more so in the rain
+          if (uMirrorOn > .001) {
+            float f = pow(1. - abs(normalize(uCam - vW).y), 2.2), rip = vn(vW.xz * vec2(5., 5.)) - .5;
+            vec3 m = mirrored(vW, vec2(rip * .012, rip * .035) * mix(1.4, .7, uRain), mix(3.6, 2., uRain));
+            c = mix(c, m, f * uMirrorOn * mix(.3 * (1. - uDay * .85), .74, uRain));
+          } else if (uRain > .01) c += vec3(.5, .55, .65) * pow(1. - abs(normalize(uCam - vW).y), 3.) * uRain * .3 * flood;
           if (uSpot.z > .01) c *= mix(1., .55 + .95 * smoothstep(11., 3., length(vW.xz - uSpot.xy)), uSpot.z);
           gl_FragColor = vec4(c, 1.);
         }`,
     });
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(W + 10, H + 10), this.pitchMat);
     pitch.rotation.x = -Math.PI / 2;
+    this.pitch = pitch;
     this.scene.add(pitch);
 
     // dark apron out to the stands
@@ -537,11 +575,20 @@ export class Stadium {
         if (!v) { const k = Math.min(57.5 / Math.abs(Math.cos(t) || 1e-6), 39 / Math.abs(Math.sin(t) || 1e-6)); return [Math.cos(t) * k, -0.02, Math.sin(t) * k]; }
         return [ax, -0.02, az];
       }),
-      new THREE.MeshLambertMaterial({ color: '#7b8078' })
+      lightWithBake(new THREE.MeshLambertMaterial({ color: '#7b8078' }), this.uniforms)
     );
+    this.bakeInto(apron.geometry, (u, v, p) => this.baker.point(p[0], 0.05, p[2], 0, 1, 0));
+    this.apron = apron;
     this.scene.add(apron);
     this.pitchLights = new THREE.HemisphereLight(0xdfe9ff, 0x0b1a10, 0.15);
     this.scene.add(this.pitchLights);
+  }
+
+  // Store baked light on a mesh's vertices: fn(u, v, [x, y, z]) → [sky, flood, grass]
+  bakeInto(geo, fn) {
+    const uv = geo.attributes.uv, p = geo.attributes.position, out = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) out.set(fn(uv.getX(i), uv.getY(i), [p.getX(i), p.getY(i), p.getZ(i)]), i * 3);
+    geo.setAttribute('baked', new THREE.BufferAttribute(out, 3));
   }
 
   buildBowl() {
@@ -562,31 +609,55 @@ export class Stadium {
       }
     });
     seatTex.wrapS = seatTex.wrapT = THREE.RepeatWrapping;
-    const concrete = new THREE.MeshLambertMaterial({ color: '#2a323d', side: THREE.DoubleSide });
+    const { baker } = this;
+    const concrete = lightWithBake(new THREE.MeshLambertMaterial({ color: '#38424f', side: THREE.DoubleSide }), this.uniforms);
     this.bowlMat = concrete;
     for (let k = 0; k < STAND.length - 1; k++) {
       const [d0, h0] = STAND[k], [d1, h1] = STAND[k + 1];
       const seating = TIERS.some(([a]) => a === k);
-      const geo = surface(U, 1, (u, v) => pt(u, v ? d1 : d0, v ? h1 : h0));
+      const steps = seating ? 6 : 1; // enough rows of vertices for the light to fall off up the tier
+      const geo = surface(U, steps, (u, v) => pt(u, d0 + (d1 - d0) * v, h0 + (h1 - h0) * v));
+      this.bakeInto(geo, (u, v) => baker.stand(u, baker.along(k, v)));
       let mat = concrete;
       if (seating) {
         const t = seatTex.clone(); t.needsUpdate = true;
         const len = Math.hypot(d1 - d0, h1 - h0);
         t.repeat.set(Math.round((2 * (BOWL.A + BOWL.B + d0 + d1)) * 1.6 / 4), Math.round(len / 0.85));
-        mat = new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide });
+        mat = lightWithBake(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), this.uniforms);
       }
       const mesh = new THREE.Mesh(geo, mat);
       this.scene.add(mesh);
     }
 
     // aisles (vomitory stairs) cutting through every tier
-    const aisleMat = new THREE.MeshLambertMaterial({ color: '#59626d', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    const aisleMat = lightWithBake(new THREE.MeshLambertMaterial({ color: '#6a7480', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }), this.uniforms);
     const aisles = 28, aisleGeos = [];
     for (const [a, b] of TIERS) for (let i = 0; i < aisles; i++) {
       const u0 = (i + 0.5) / aisles, du = 0.0035;
-      aisleGeos.push(surface(2, 1, (u, v) => pt(u0 - du + u * du * 2, v ? STAND[b][0] : STAND[a][0], (v ? STAND[b][1] : STAND[a][1]) + 0.02)));
+      const strip = surface(2, 6, (u, v) => pt(u0 - du + u * du * 2, STAND[a][0] + (STAND[b][0] - STAND[a][0]) * v, STAND[a][1] + (STAND[b][1] - STAND[a][1]) * v + 0.02));
+      this.bakeInto(strip, (u, v) => baker.stand(u0, baker.along(a, v)));
+      aisleGeos.push(strip);
     }
     this.scene.add(new THREE.Mesh(mergeGeometries(aisleGeos), aisleMat));
+
+    // vomitories: lit doorways into the concourse with a glowing exit sign over each
+    const doorTex = canvasTex(128, 160, (x, w, h) => {
+      const g = x.createLinearGradient(0, 40, 0, h); g.addColorStop(0, '#ffe2ae'); g.addColorStop(1, '#7a5426');
+      x.fillStyle = '#0a0d12'; x.fillRect(0, 0, w, h); x.fillStyle = g; x.fillRect(12, 42, w - 24, h);
+      x.fillStyle = '#2a1c0c'; for (const px of [38, 78]) { x.beginPath(); x.arc(px, 92, 8, 0, TAU); x.fill(); x.fillRect(px - 9, 101, 18, 60); }
+      x.fillStyle = '#12e07a'; x.fillRect(30, 8, w - 60, 26); x.fillStyle = '#03210f'; x.font = '900 22px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EXIT', w / 2, 22);
+    });
+    const doorSpots = [];
+    for (const [k, f] of [[1, 0.5], [7, 0.42]]) for (let i = 0; i < aisles; i += 2) {
+      const [d0, h0] = STAND[k], [d1, h1] = STAND[k + 1];
+      doorSpots.push(pt((i + 0.5) / aisles, d0 + (d1 - d0) * f, h0 + (h1 - h0) * f));
+    }
+    const lit = new THREE.MeshStandardMaterial({ color: '#0c0f14', emissive: '#ffffff', emissiveMap: doorTex, emissiveIntensity: 0.6 }), dull = new THREE.MeshLambertMaterial({ color: '#2c343f' });
+    const doors = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 2.7, 2.2).translate(0, 1.25, -0.6), [dull, dull, dull, dull, lit, dull], doorSpots.length);
+    const dm = new THREE.Matrix4(), dq = new THREE.Quaternion();
+    doorSpots.forEach(([x, y, z], i) => doors.setMatrixAt(i, dm.compose(new THREE.Vector3(x, y, z), dq.setFromAxisAngle(Y_AXIS, Math.atan2(-x, -z)), new THREE.Vector3(1, 1, 1))));
+    doors.frustumCulled = false;
+    this.scene.add(doors);
 
     // concourse LED ribbons on the tier fronts
     // LED panels with the club's name sliding round the bowl: dark, like the real thing
@@ -657,8 +728,8 @@ export class Stadium {
     const col = new THREE.Color();
     const crowdMat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
-      vertexShader: `attribute vec2 phase; attribute float part; varying vec3 vShirt, vL; varying vec4 vLocal; varying float vLight, vSeed, vFlash;
-        uniform float uTime, uWave, uHype, uLights, uDay;
+      vertexShader: `attribute vec2 phase; attribute vec3 baked; attribute float part; varying vec3 vShirt, vL; varying vec4 vLocal; varying float vLight, vSeed, vFlash;
+        uniform float uTime, uWave, uHype, uLights, uDay, uDusk; ${BAKED}
         void main(){
           bool card = phase.y < 0.;
           float seed = card ? fract(phase.x * 91.7) : phase.y, s2 = fract(seed * 57.31), s3 = fract(seed * 913.7);
@@ -673,6 +744,7 @@ export class Stadium {
             float clap = step(.86, s3) * (1. - up);
             float a = mix(-.75 - s2 * .35, -2.75 + sin(uTime * 8. + seed * 40.) * .22, up);
             a = mix(a, -1.45, clap);
+            if (side > 0. && s3 > .8 && s3 < .818 && up < .1) a = -2.1 + sin(uTime * .7 + seed * 30.) * .12; // holding a phone up
             vec3 sh = vec3(.215 * side, .46, 0.); vec3 r = p - sh;
             float c = cos(a), s = sin(a);
             r.yz = mat2(c, s, -s, c) * r.yz; n.yz = mat2(c, s, -s, c) * n.yz;
@@ -691,7 +763,7 @@ export class Stadium {
           gl_Position = projectionMatrix * viewMatrix * w;
           n = normalize(mat3(instanceMatrix) * n);
           vLight = (.34 + .66 * max(dot(n, normalize(vec3(-w.x * .006, 1., -w.z * .006))) * .6 + .4, 0.)) * mix(.45, 1., smoothstep(.0, .45, position.y));
-          vLight *= .2 + .8 * max(uLights, uDay);
+          vL = bakedLight(baked, uDay, uDusk, uLights);
           vShirt = instanceColor * (card ? 1.2 : 1.); vSeed = card ? -1. - seed : seed;
           vLocal = vec4(position, part);
           float f = fract(sin(dot(phase, vec2(12.9898, 78.233)) + floor(uTime * 8.)) * 43758.5453);
@@ -710,7 +782,10 @@ export class Stadium {
             if (h.z > .05 && abs(h.y - .01) < .012 && abs(abs(h.x) - .035) < .014) c = vec3(.03);
           } else if (s4 > .72 && !card && (vLocal.y > .49 || vLocal.z > .05 && vLocal.y > .2 && abs(abs(vLocal.x) - .07) < .03)) c = fract(vLocal.y * 9.) < .5 ? vec3(.8) : vec3(.12, .42, .72); // scarf
           else if (!card && vLocal.y < .14) c = vec3(.03, .04, .065);             // trousers
-          gl_FragColor = vec4(mix(c * vLight, vec3(8.), vFlash), 1.);
+          c *= vLight * vL;
+          float s3 = fract(seed * 913.7);
+          if (!card && part > 2.5 && s3 > .8 && s3 < .818 && vLocal.y < .12) c = vec3(1.7, 1.8, 2.); // phone torch
+          gl_FragColor = vec4(mix(c, vec3(8.), vFlash), 1.);
         }`,
     });
     this.crowd = picks.map((list) => {
@@ -718,8 +793,10 @@ export class Stadium {
       for (let i = list.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [list[i], list[j]] = [list[j], list[i]]; }
       const g = new THREE.BufferGeometry(); g.setIndex(geo.index);
       for (const k of ['position', 'normal', 'part']) g.setAttribute(k, geo.attributes[k]);
-      const mesh = new THREE.InstancedMesh(g, crowdMat, list.length), phase = new Float32Array(list.length * 2);
-      list.forEach(([u, d, h, trow], k) => {
+      const mesh = new THREE.InstancedMesh(g, crowdMat, list.length), phase = new Float32Array(list.length * 2), light = new Float32Array(list.length * 3);
+      list.forEach(([u, d, h, trow, ti], k) => {
+        const seg = TIERS[ti][0];
+        light.set(baker.stand(u, baker.along(seg, (d - STAND[seg][0]) / (STAND[seg + 1][0] - STAND[seg][0]))), k * 3);
         const [x, y, z] = pt(u, d, h);
         q.setFromAxisAngle(yAxis, Math.atan2(-x, -z) + (Math.random() - 0.5) * 0.3);
         const s = (this.mobile ? 1.5 : 1.2) * (0.92 + Math.random() * 0.17);
@@ -738,6 +815,7 @@ export class Stadium {
         mesh.setColorAt(k, col);
       });
       g.setAttribute('phase', new THREE.InstancedBufferAttribute(phase, 2));
+      g.setAttribute('baked', new THREE.InstancedBufferAttribute(light, 3));
       mesh.computeBoundingSphere(); mesh.boundingSphere.radius += 3;
       this.scene.add(mesh);
       return mesh;
@@ -1265,7 +1343,7 @@ export class Stadium {
       x.fillText('THE CONTRACT · RÉSUMÉ', w / 2, 47);
       x.textAlign = 'left';
       x.fillStyle = '#ffffff'; x.font = '900 96px Archivo, Arial, sans-serif'; x.fillText('SWAYAM PANCHAL', 70, 190);
-      x.fillStyle = '#62c8ff'; x.font = '600 34px "JetBrains Mono", monospace'; x.fillText('AI & DATA SCIENCE · DJSCE · CGPA 9.70', 74, 262);
+      x.fillStyle = '#62c8ff'; x.font = '600 34px "JetBrains Mono", monospace'; x.fillText('AI & DATA SCIENCE · DJSCE · CGPA 9.75', 74, 262);
       const lines = ['Hackathon & ideathon winner', 'AI Data Analyst · InAmigos Foundation', 'Secretary · DJS NSDC × Infomatrix', 'Python · ML · DL · NLP · SQL · React'];
       x.font = '500 34px Inter, Arial, sans-serif';
       lines.forEach((l, i) => { x.fillStyle = '#d4ff3a'; x.fillRect(74, 324 + i * 58, 14, 14); x.fillStyle = '#dfe6ef'; x.fillText(l, 108, 332 + i * 58); });
@@ -1289,7 +1367,7 @@ export class Stadium {
       x.fillStyle = '#1e78c8'; x.fillRect(0, 0, w, 90);
       x.fillStyle = '#fff'; x.font = '800 52px Archivo, Arial, sans-serif';
       x.fillText(mode === 'skills' ? 'MATCH STATS · SWAYAM PANCHAL' : 'SDP42 FC · MATCHDAY', w / 2, 47);
-      const stats = data.stats || [['9.70', 'CGPA'], ['5×', 'HACKATHONS'], ['11', 'STARTING XI'], ['58', 'REPOS']];
+      const stats = data.stats || [['9.75', 'CGPA'], ['5×', 'HACKATHONS'], ['11', 'STARTING XI'], ['58', 'REPOS']];
       stats.forEach(([v, l], i) => {
         const cx = (w / stats.length) * (i + 0.5);
         x.fillStyle = i % 2 ? '#ffffff' : '#d4ff3a';
@@ -1427,35 +1505,101 @@ export class Stadium {
   // ---------------------------------------------------------------- post
   buildPost() {
     const r = this.renderer;
-    // multisampled HDR target so edges stay anti-aliased through bloom/post
-    const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: this.mobile ? 0 : 2 });
+    // multisampled HDR target so edges stay anti-aliased through bloom/post; its depth drives the motion blur
+    const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: this.mobile ? 0 : 2, depthTexture: new THREE.DepthTexture(window.innerWidth, window.innerHeight) });
     this.composer = new EffectComposer(r, rt);
+    // clone() shares the depth texture between both targets; reading one while drawing the other would then fail
+    this.composer.renderTarget2.depthTexture = new THREE.DepthTexture(window.innerWidth, window.innerHeight);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.42, 0.84);
     this.composer.addPass(this.bloom);
     this.fx = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 }, uVig: { value: 1 }, uFlash: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uAmt: { value: 0 }, uVig: { value: 1 }, uFlash: { value: 0 }, uShutter: { value: 0 }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float uAmt, uVig, uFlash; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 uInv, uPrev; uniform float uAmt, uVig, uFlash, uShutter; varying vec2 vUv;
         void main(){
           vec2 c = vUv - .5; float d = length(c);
-          // chromatic split only while the camera is moving
-          vec3 col;
-          if (uAmt > .45) {
-            vec2 dir = c * (uAmt - .45) * 0.014 * d;
-            col = vec3(texture2D(tDiffuse, vUv + dir).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - dir).b);
-          } else col = texture2D(tDiffuse, vUv).rgb;
+          vec3 col = texture2D(tDiffuse, vUv).rgb;
+          // motion blur: find where this point was on screen last frame, and smear along the way
+          if (uShutter > .001) {
+            vec4 w = uInv * vec4(vec3(vUv, texture2D(tDepth, vUv).x) * 2. - 1., 1.); w /= w.w;
+            vec4 p = uPrev * w; vec2 v = (vUv - (p.xy / p.w * .5 + .5)) * uShutter;
+            float l = length(v); v *= min(1., .035 / max(l, 1e-5));
+            if (l > .0007 && p.w > 0.) {
+              float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5;
+              for (int i = 1; i < 8; i++) col += min(texture2D(tDiffuse, vUv + v * ((float(i) + n) / 8. - .5)).rgb, vec3(4.));
+              col /= 8.;
+            }
+          }
+          // a thump splits the colours for a moment
+          if (uAmt > .05) { vec2 s = c * uAmt * .012 * d; col.r = texture2D(tDiffuse, vUv + s).r; col.b = texture2D(tDiffuse, vUv - s).b; }
           col *= 1. - smoothstep(.55, 1.1, d) * .55 * uVig;
           col += uFlash;
           gl_FragColor = vec4(col, 1.);
         }`,
     });
+    const draw = this.fx.render.bind(this.fx);
+    this.fx.render = (gl, write, read, ...rest) => { this.fx.uniforms.tDepth.value = read.depthTexture; draw(gl, write, read, ...rest); };
+    this.viewProj = new THREE.Matrix4(); this.prevViewProj = new THREE.Matrix4();
+    this.motionBlur = 0.6; // share of the frame the shutter stays open
     this.composer.addPass(this.fx);
-    this.composer.addPass(new OutputPass());
+
+    // tone mapping, then a colour grade in the same pass: tinted shadows and highlights,
+    // a gentle contrast curve, saturation, and a little dither so dark skies never band
+    const out = new OutputPass();
+    this.grade = { uLift: { value: new THREE.Vector3() }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uCurve: { value: 0.2 }, uSat: { value: 1 }, uTick: { value: 0 } };
+    Object.assign(out.uniforms, this.grade);
+    out.material.fragmentShader = out.material.fragmentShader.replace('varying vec2 vUv;', 'varying vec2 vUv; uniform vec3 uLift, uGain; uniform float uCurve, uSat, uTick;').replace(/\}\s*$/, `
+      vec3 g = clamp(gl_FragColor.rgb, 0., 1.);
+      g = mix(g, g * g * (3. - 2. * g), uCurve);
+      float l = dot(g, vec3(.2126, .7152, .0722));
+      g = mix(vec3(l), g, uSat);
+      g += uLift * (1. - smoothstep(0., .5, l));
+      g *= mix(vec3(1.), uGain, smoothstep(.3, .95, l));
+      g += (fract(sin(dot(gl_FragCoord.xy + uTick, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .012;
+      gl_FragColor = vec4(g, 1.);
+    }`);
+    this.composer.addPass(out);
     // a light edge-smoothing pass for phones, and for when multisampling has to go
     this.fxaa = new ShaderPass(FXAAShader);
     this.fxaa.enabled = this.mobile;
     this.composer.addPass(this.fxaa);
+  }
+
+  // ---------------------------------------------------------------- planar reflection
+  // The stadium is drawn a second time from a camera below the ground, at half size,
+  // and read back by the pitch and the paving. Fans are left out: they would blur away.
+  buildMirror() {
+    this.mirrorOK = !this.mobile;
+    if (!this.mirrorOK) return;
+    this.mirrorRT = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    this.uniforms.uMirror.value = this.mirrorRT.texture;
+    this.mirrorCam = new THREE.PerspectiveCamera();
+  }
+
+  renderMirror(dt) {
+    const U = this.uniforms, want = this.mirrorOK && U.uLights.value > 0.3 ? Math.max(U.uRain.value, 1 - U.uDay.value * 0.9) : 0;
+    U.uMirrorOn.value += (Math.min(1, want * 1.2) - U.uMirrorOn.value) * (1 - Math.exp(-dt * 3));
+    if (!this.mirrorOK || U.uMirrorOn.value < 0.02) { if (want < 0.02) U.uMirrorOn.value = 0; return; }
+    const cam = this.camera, m = this.mirrorCam, v = (this._mv ||= new THREE.Vector3());
+    if (cam.position.y < 0.3) return;
+    m.position.set(cam.position.x, -cam.position.y, cam.position.z);
+    v.set(0, 1, 0).applyQuaternion(cam.quaternion); m.up.set(v.x, -v.y, v.z);
+    m.lookAt(this.smoothTarget.x, -this.smoothTarget.y, this.smoothTarget.z);
+    m.updateMatrixWorld();
+    m.projectionMatrix.copy(cam.projectionMatrix); m.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+    U.uMirrorM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
+    const hide = (this.unmirrored ||= [this.ground, this.pitch, this.apron, this.match.shadows, this.ballShadow, ...this.crowd, ...this.players.map((p) => p.marker)]);
+    const shown = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; });
+    const rain = this.rain?.visible; if (rain) this.rain.visible = false;
+    U.uCam.value.y *= -1; U.uMirror.value = null; // the pass must not read what it is writing
+    this.renderer.setRenderTarget(this.mirrorRT);
+    this.renderer.clear();
+    this.renderer.render(this.scene, m);
+    this.renderer.setRenderTarget(null);
+    U.uMirror.value = this.mirrorRT.texture; U.uCam.value.y *= -1;
+    hide.forEach((o, i) => { o.visible = shown[i]; });
+    if (rain) this.rain.visible = true;
   }
 
   resize() {
@@ -1467,6 +1611,7 @@ export class Stadium {
     this.bloom.setSize(w / 2, h / 2); // quarter-resolution glow
     const px = this.renderer.getPixelRatio();
     this.fxaa.uniforms.resolution.value.set(1 / (w * px), 1 / (h * px));
+    this.mirrorRT?.setSize(Math.round(w * 0.5), Math.round(h * 0.5));
     this.camera.aspect = w / h;
     // keep framing on portrait screens by widening the lens
     this.aspectFov = w / h < 1 ? 1 + (1 - w / h) * 0.55 : 1;
@@ -1532,7 +1677,7 @@ export class Stadium {
     const P = {
       day:   { day: 1,    dusk: 0, sun: '#fff1dc', key: 2.6, pos: this.sunDir.clone().multiplyScalar(150), fill: 0.9, hemi: 0.6, fog: '#bcd6ec', dens: 0.00055, exp: 0.82, bloom: 0, stars: 0 },
       dusk:  { day: 0.55, dusk: 1, sun: '#ffb27a', key: 2.1, pos: new THREE.Vector3(150, 26, 70), fill: 0.7, hemi: 0.5, fog: '#7a5a66', dens: 0.0008, exp: 0.95, bloom: 0.4, stars: 0.25 },
-      night: { day: 0,    dusk: 0, sun: '#f3f6ff', key: 1.8, pos: new THREE.Vector3(30, 120, 40), fill: 1.1, hemi: 0.7, fog: '#05080d', dens: 0.0011, exp: 1.05, bloom: 0.5, stars: 0.85 },
+      night: { day: 0,    dusk: 0, sun: '#f3f6ff', key: 1.8, pos: new THREE.Vector3(30, 120, 40), fill: 1.1, hemi: 0.7, fog: '#070c15', dens: 0.0014, exp: 1.05, bloom: 0.5, stars: 0.85 },
     }[mode];
     this.timeMode = mode;
     this.isDay = mode !== 'night';
@@ -1552,6 +1697,13 @@ export class Stadium {
     this.applyFog(duration);
     gsap.to(this.renderer, { toneMappingExposure: P.exp, duration });
     gsap.to(this.bloom, { strength: P.bloom, duration });
+    const G = {
+      day: { lift: [0, 0.004, 0.012], gain: [1.03, 1.01, 0.96], curve: 0.22, sat: 1.05 },
+      dusk: { lift: [0.012, 0, 0.03], gain: [1.07, 0.99, 0.9], curve: 0.26, sat: 1.1 },
+      night: { lift: [0, 0.006, 0.024], gain: [1.02, 1.01, 0.97], curve: 0.3, sat: 1.06 },
+    }[mode], g = this.grade;
+    gsap.to(g.uLift.value, { x: G.lift[0], y: G.lift[1], z: G.lift[2], duration }); gsap.to(g.uGain.value, { x: G.gain[0], y: G.gain[1], z: G.gain[2], duration });
+    gsap.to(g.uCurve, { value: G.curve, duration }); gsap.to(g.uSat, { value: G.sat, duration });
     gsap.to(this.stars.material, { opacity: P.stars * (1 - U.uRain.value), duration });
   }
 
@@ -1780,7 +1932,17 @@ export class Stadium {
     const v = cam.position.distanceTo(this.prevCam) / Math.max(dt, 1e-3);
     this.prevCam.copy(cam.position);
     this.speed += (Math.min(v / 90, 1.6) - this.speed) * Math.min(1, dt * 6);
-    this.fx.uniforms.uAmt.value = this.speed + r.shake * 0.6;
+    this.fx.uniforms.uAmt.value = r.shake;
+    // motion blur works from the camera's last two positions
+    cam.updateMatrixWorld();
+    this.prevViewProj.copy(this.viewProj);
+    this.viewProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this.fx.uniforms.uPrev.value.copy(this.prevViewProj);
+    this.fx.uniforms.uInv.value.copy(this.viewProj).invert();
+    this.fx.uniforms.uShutter.value = this.frames > 2 ? this.motionBlur * (this.match.mode === 'free' ? 0.5 : 1) : 0;
+    this.frames = (this.frames || 0) + 1;
+    this.grade.uTick.value = (this.frames * 7.31) % 97;
+    U.uFogD.value = this.scene.fog.density;
 
     // shell colour
     for (const m of [this.shellMat, this.roofMat]) { m.uniforms.uA.value.copy(this.shellColor.a); m.uniforms.uB.value.copy(this.shellColor.b); }
@@ -1858,6 +2020,7 @@ export class Stadium {
 
     this.bloom.enabled = !this.bloomOff && this.bloom.strength > 0.02;
     this.adaptQuality(raw);
+    this.renderMirror(dt);
     this.composer.render();
   }
 
@@ -1882,6 +2045,9 @@ export class Stadium {
     if (q.level === 3) {               // drop anti-aliasing and glow resolution first
       for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) { t.samples = 0; t.dispose(); }
       this.fxaa.enabled = true;
+    } else if (q.level === 2 && this.mirrorOK) { // then the reflections, and look again
+      this.mirrorOK = false;
+      return;
     } else if (q.level === 2) {        // then render resolution
       this.renderer.setPixelRatio(Math.min(1, window.devicePixelRatio));
       this.resize();
