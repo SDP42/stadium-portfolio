@@ -14,6 +14,7 @@ The site is a static Vite app: one HTML page, thirteen ES modules and two styles
 | `src/trophies.js` | Trophy room wall and filter, photo viewer, and the honour line on project cards |
 | `src/reel.js` | Highlights: a timed tour that replaces the route for each player, so Back leaves it in one step |
 | `src/visitor.js` | The visitor's ticket, route progress, shortlist and read news (`localStorage`, key `sdp42fc.visitor.v1`) |
+| `src/bake.js` | Baked lighting: light computed once for the stands, crowd and pitch |
 | `src/people.js` | Geometry for footballers, staff and spectators |
 | `src/kickabout.js` | The playable kickabout: input, ball, defenders, keeper and chase camera |
 | `src/matchday.js` | Match cameras, podium photos on the big screens and the souvenir photo |
@@ -34,13 +35,13 @@ Every view is a hash route (`#/stadium`, `#/squad/9`, `#/resume` …), so each o
 `requestAnimationFrame` drives one loop in `main.js`, which calls `stadium.update()` and then positions the hotspot labels. `Stadium.update()`:
 
 1. Advances time and shared shader uniforms.
-2. Updates the camera rig (orbit, drag, parallax, damping, shake) and the speed used for the chromatic effect.
+2. Updates the camera rig (orbit, drag, parallax, damping, shake) and the matrices used for motion blur.
 3. Calls `match.update(dt)` for every player, the referee and the ball.
 4. Animates the confetti, fireworks, flags and trophy.
-5. Lets adaptive quality adjust, then renders through the effect composer.
+5. Lets adaptive quality adjust, then draws the planar reflection if it is needed and renders through the effect composer.
 
 The loop allocates nothing per frame: scratch vectors are reused so the garbage collector never causes stutter.
 
 ## Rendering pipeline
 
-`RenderPass` → `UnrealBloomPass` (quarter resolution, skipped by day) → a small effects pass (vignette, flash and a chromatic split only while the camera moves) → `OutputPass` (tone mapping and colour space). The composer renders into a half-float target with 2× multisampling on desktop.
+`RenderPass` → `UnrealBloomPass` (quarter resolution, skipped by day) → a small effects pass (camera motion blur, vignette, flash and a chromatic split on impacts) → `OutputPass` (tone mapping, colour space and the colour grade) → FXAA when multisampling is off. The composer renders into a half-float target with 2× multisampling on desktop.

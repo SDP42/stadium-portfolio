@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 · December 2026
+- Marks: semester 5 SGPA 10, CGPA 9.75, on the site and in the résumé.
+- Baked lighting: floodlight, open sky and light bounced off the grass now fall naturally across the stands, crowd and pitch.
+- Planar reflections on the wet pitch and the paving outside.
+- Real motion blur on camera moves, and a colour grade for day, golden hour and night.
+- Exponential fog now reaches every surface, and the stands have lit doorways with exit signs.
+
 ## 2.0.0 · December 2026
 - New people: players with faces, hair, proper kit and smooth, blended movement; spectators with arms that clap, wave and celebrate; staff and substitutes to match.
 - New light and ground: four floodlight shadows per player, natural turf, dark LED ribbons, a correct match ball.

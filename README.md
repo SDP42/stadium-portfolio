@@ -4,7 +4,7 @@
 
 A portfolio you walk into. A real-time 3D twin of a football stadium inspired by Manchester's Etihad Stadium, lit sky blue, full of fans, with a live match on the pitch. Each section of the portfolio is a place in the stadium, and the camera flies you there.
 
-**Swayam Panchal** · B.Tech AI & Data Science, DJ Sanghvi College of Engineering (CGPA 9.70) · 5× hackathon winner
+**Swayam Panchal** · B.Tech AI & Data Science, DJ Sanghvi College of Engineering (CGPA 9.75, 10 SGPA in semester 5) · 5× hackathon winner
 [GitHub](https://github.com/SDP42) · [LinkedIn](https://www.linkedin.com/in/swayam-panchal-11281b34a/)
 
 ```bash
@@ -29,7 +29,7 @@ npm run build    # static site in dist/ (Vercel, Netlify or GitHub Pages)
 | `#/goal` | Behind the striker | Shot, net bulge, confetti, fireworks, scoreboard flips to 1–0 |
 | `#/kickabout` | Behind the captain | **Kickabout**: sixty seconds in control of the captain against a pressing defence and a keeper. Keyboard or touch |
 | `#/penalty` | Penalty spot | **Shootout mini-game** against the BUGS FC keeper |
-| `#/about` | Players' tunnel | Profile, #17 kit, education (CGPA 9.70 · HSC 87.67% · SSC 93%) |
+| `#/about` | Players' tunnel | Profile, #17 kit, education (CGPA 9.75 · Sem 5 SGPA 10 · HSC 87.67% · SSC 93%) |
 | `#/honours` | Centre spot, trophy rises | **The trophy room**: eight podiums with photos, a filter and a viewer, then JPMC Code for Good, Secretary of DJS NSDC × Infomatrix, roles |
 | `#/skills` | West big screen | Toolkit as match stats |
 | `#/bench`, `#/bench/<name>` | The dugout | Substitutes: earlier-stage projects. A name, such as `#/bench/grip-guild`, opens the list at that project |
@@ -44,8 +44,9 @@ Scroll, swipe or use the arrow keys to walk the story (outside → inside → pl
 - **Live match:** both XIs and a referee, sculpted with faces, hair, kit and boots. Every joint eases, strides match ground speed, heads follow the ball, floodlights throw four shadows per player and the home side passes the ball around by itself. Players jog, press, face the ball, sprint onto passes and kick. The ball rolls with real spin, or lofts and bounces; the selected player does keepy-uppies.
 - **Outside:** esplanade, approach path, marked car parks with parked cars, the academy stadium with its blue track, teal-roofed halls, brick terraces, trees, street lamps, fans walking in and ring-road traffic.
 - **Time of day and weather:** Day, Golden hour and Night crossfade sky, sun, clouds, fog, exposure, bloom, floodlights, lamps, windows and the facade. **Rain** adds falling streaks, an overcast sky, a wet glossy pitch and rain sound.
+- **Rendering:** procedural models and textures, baked lighting, planar reflections, exponential fog, emissive materials, GPU instancing, bloom, motion blur and a colour grade. How each works: [docs/RENDERING.md](docs/RENDERING.md).
 - **Performance first:** no shadow maps or CSS blur over the canvas, merged and instanced geometry, a roof-accurate sun shadow computed in the pitch shader, and adaptive quality that sheds anti-aliasing, resolution and glow if frames run long. Holds 60 fps on an Apple M1.
-- **Cinematic camera:** long, damped swooping flights, adaptive quality that keeps motion smooth on slower machines, a speed-based chromatic blur, letterbox bars with a broadcast caption, a stinger wipe between outside and inside, and panels that reveal with a mask wipe.
+- **Cinematic camera:** long, damped swooping flights, adaptive quality that keeps motion smooth on slower machines, motion blur, letterbox bars with a broadcast caption, a stinger wipe between outside and inside, and panels that reveal with a mask wipe.
 - **Sound** (opt-in): crowd ambience, whooshes, the referee's whistle, a goal roar and fireworks. All synthesised with Web Audio, so there are no audio files.
 
 ## Finding your way
@@ -128,7 +129,7 @@ Open Graph and Twitter cards use a 1200×630 render of the stadium (`public/og.j
 
 | Area | Tools |
 |---|---|
-| 3D | three.js (r170), custom GLSL shaders, instancing, EffectComposer with bloom |
+| 3D | three.js (r170), custom GLSL shaders, instancing, EffectComposer with bloom, motion blur and colour grade |
 | Animation | GSAP |
 | Build | Vite 5, ES modules, separate vendor chunks |
 | Audio | Web Audio API (synthesised, no files) |
@@ -155,6 +156,7 @@ Vercel Web Analytics counts visits without cookies. Scout-mode progress, the mat
 | `src/trophies.js` | Trophy room wall, photo viewer and the honour line on project cards |
 | `src/reel.js` | Highlights tour and commentary |
 | `src/visitor.js` | Ticket, route progress, shortlist and read news, in the visitor's browser |
+| `src/bake.js` | Baked lighting for the stands, crowd and pitch |
 | `src/people.js` | Footballers, staff and spectators: all the figure geometry |
 | `src/kickabout.js` | The kickabout game: controls, ball, press, keeper, camera |
 | `src/matchday.js` | Match cameras, podium photos on the big screens, souvenir photo |
