@@ -5,7 +5,7 @@
 | [Architecture](ARCHITECTURE.md) | Modules, routing, the frame loop and the rendering pipeline |
 | [The stadium model](STADIUM.md) | How the Etihad twin is built: plan shapes, stands, roof, towers, crowd, surroundings |
 | [The live match](MATCH.md) | Players, movement, ball physics and penalties |
-| [Rendering](RENDERING.md) | The ten rendering techniques and where each one lives |
+| [Rendering](RENDERING.md) | The rendering techniques and where each one lives |
 | [Performance](PERFORMANCE.md) | Measurements, what made it fast and adaptive quality |
 | [Scout mode](GAMIFICATION.md) | XP, levels, badges and the shootout |
 | [Editing content](CONTENT.md) | Data rules and adding a project |

@@ -1,6 +1,6 @@
 # Architecture
 
-The site is a static Vite app: one HTML page, thirteen ES modules and two stylesheets. There is no server-side code; everything runs in the browser, and the build in `dist/` can be hosted on any static host.
+The site is a static Vite app: one HTML page, twenty-two ES modules and two stylesheets. There is no server-side code; everything runs in the browser, and the build in `dist/` can be hosted on any static host.
 
 ## Modules
 
@@ -15,7 +15,15 @@ The site is a static Vite app: one HTML page, thirteen ES modules and two styles
 | `src/reel.js` | Highlights: a timed tour that replaces the route for each player, so Back leaves it in one step |
 | `src/visitor.js` | The visitor's ticket, route progress, shortlist and read news (`localStorage`, key `sdp42fc.visitor.v1`) |
 | `src/bake.js` | Baked lighting: light computed once for the stands, crowd and pitch |
-| `src/people.js` | Geometry for footballers, staff and spectators |
+| `src/campus.js` | The Etihad Campus, streets, canal, trees and city skyline |
+| `src/outdoor.js` | Outdoor lighting: materials, sun shadows, ambient occlusion and normal maps |
+| `src/sky.js` | Sky, clouds and the light taken from them |
+| `src/wfc.js` | Wave function collapse for the street plan |
+| `src/cloth.js` | Verlet cloth for the flags |
+| `src/footballer.js` | Players and referee: body, face, kit and skeleton |
+| `src/people.js` | Staff and spectators |
+| `src/moves.js` | Steps and results for each project's move |
+| `src/demo.js` | The Move: direction, broadcast graphics and video saving |
 | `src/kickabout.js` | The playable kickabout: input, ball, defenders, keeper and chase camera |
 | `src/matchday.js` | Match cameras, podium photos on the big screens and the souvenir photo |
 | `src/audio.js` | `StadiumAudio`: crowd, whistle, whooshes, roar and rain, synthesised with Web Audio |
@@ -44,4 +52,4 @@ The loop allocates nothing per frame: scratch vectors are reused so the garbage 
 
 ## Rendering pipeline
 
-`RenderPass` → `UnrealBloomPass` (quarter resolution, skipped by day) → a small effects pass (camera motion blur, vignette, flash and a chromatic split on impacts) → `OutputPass` (tone mapping, colour space and the colour grade) → FXAA when multisampling is off. The composer renders into a half-float target with 2× multisampling on desktop.
+`RenderPass` → `UnrealBloomPass` (quarter resolution, skipped by day) → a small effects pass (light shafts, camera motion blur, vignette, flash and a chromatic split on impacts) → `OutputPass` (tone mapping, colour space and the colour grade) → FXAA when multisampling is off. The composer renders into a half-float target with 2× multisampling on desktop.

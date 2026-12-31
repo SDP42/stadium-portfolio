@@ -49,3 +49,19 @@ Phones (coarse pointers) start lighter: pixel ratio 1, no multisampling, 9,000 f
 - Reflections and motion blur together add about 1.3 ms to a frame at 1440×900, device pixel ratio 2, on an Apple M1. The rest of the scene takes 14–19 ms uncapped, so on a warm machine the home view can start near 50 fps until adaptive quality turns multisampling off. It then holds 60.
 - Baked lighting is worked out once at start-up. See [RENDERING.md](RENDERING.md).
 - Phones skip the reflection pass and measured 60 fps in emulation on the same machine, not on a real phone.
+
+## Campus, players and the inside view (2.2)
+
+Work per frame at 1440×900, from the renderer's own counters:
+
+| View | 2.1 draw calls | 2.2 draw calls | 2.1 triangles | 2.2 triangles |
+|---|---|---|---|---|
+| Inside | 1,456 | 200 | 8.5 million | 3.5 million |
+| Player card | 612 | 164 | 4.2 million | 2.1 million |
+| Home | 1,572 | 201 | 9.0 million | 3.5 million |
+
+- **One material doubled the work.** The dugout roofs used three.js glass `transmission`, which draws every solid object a second time. Plain see-through glass looks the same at that size.
+- **Uploads before drawing.** Sending a skeleton to the GPU in the middle of a frame makes tile-based GPUs store and reload the picture. `sendPoses()` sends them all first.
+- **Hidden parts are skipped:** the campus from inside the bowl, and the match from outside.
+- Start-up on the same Mac is about 3.2 s to the first view, against 2.5 s for 2.1, because there is more to build.
+- Frame times were noisy while these were taken, so counts are given instead. Phones were checked in emulation, not on a real device.

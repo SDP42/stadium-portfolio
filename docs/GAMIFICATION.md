@@ -50,6 +50,7 @@ Visitors earn XP for exploring and unlock badges. Progress is kept in the visito
 | 📸 I was there | Take a matchday photo |
 | 👟 Off the bench | Score in the kickabout |
 | 🔥 Poacher | Score 5 in one kickabout |
+| ⚽ Read the game | Watch a project play to the goal |
 | 👑 Club legend | Unlock every other badge |
 
 ## Penalty shootout

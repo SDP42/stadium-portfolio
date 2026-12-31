@@ -329,6 +329,8 @@ export const passes = [
 
 // Club news, newest first. The desk shows a dot until a visitor has read the latest item.
 export const news = [
+  { date: '2026-12-31', title: 'Watch a project play', text: 'Every starter now has The Move: four passes, a goal, and the project explained on the way. Save it as a video.', href: '#/move/9' },
+  { date: '2026-12-31', title: 'A new view of the ground', text: 'The stadium and its campus rebuilt from photos, with blue hour, six outside views and new players.', href: '#/' },
   { date: '2026-12-30', title: 'A perfect semester', text: 'SGPA 10 out of 10 in semester 5, which takes the CGPA to 9.75.', href: '#/about' },
   { date: '2026-12-16', title: 'Boots on: play a kickabout', text: 'Take over the captain for sixty seconds, or watch the match from the TV gantry, the goal line or a drone.', href: '#/kickabout' },
   { date: '2026-12-16', title: 'The trophy room opens', text: "Eight podiums, with photos, including two in one weekend at IIT Bombay's E-Summit '26.", href: '#/honours' },

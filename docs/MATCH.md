@@ -6,7 +6,7 @@
 
 Each footballer is an articulated figure of ten meshes (thighs, shins, upper and lower arms, torso and a merged head and body) that share geometry and one vertex-colour material. Hips, knees, shoulders and elbows are pivots, so the gait is computed rather than played from clips: stride frequency and amplitude follow speed, the pelvis bobs and leans, and the arms swing against the legs. Kicks use a back-swing and strike on the right leg.
 
-Our XI wears sky blue, the captain gold with an armband and the keepers charcoal. The rival BUGS FC (desktop only) wear red, with a green keeper, and a referee in black follows play.
+Our XI wears sky blue, the captain adds a gold armband and the keeper wears charcoal. The rivals (desktop only) are a World XI in red, with a green keeper, and a referee in black follows play. The scoreboard still calls them BUGS.
 
 ## Movement
 
@@ -32,9 +32,13 @@ Velocity is eased, heading turns toward the direction of travel or toward the ba
 
 ## Figures
 
-`src/people.js` builds everyone. A footballer is eleven painted meshes (hips, trunk, neck, head, and two each of thigh, shin, upper arm and forearm) turned from profiles, with joints at the hips, knees, chest, shoulders, elbows and neck. `Match.pose()` works out a target for every joint and eases towards it, so running, standing, juggling, kicking and the keeper's crouch blend without snapping. Step rate is tied to ground speed, which keeps planted feet from sliding.
+`src/footballer.js` builds the players and referee: one skinned mesh each, described in [RENDERING.md](RENDERING.md). `src/people.js` builds staff and spectators. `Match.pose()` works out a target for every joint and eases towards it, so running, standing, juggling, kicking and the keeper's crouch blend without snapping. Step rate is tied to ground speed, which keeps planted feet from sliding.
 
 Shadows are one instanced draw: under floodlights each player throws four soft silhouettes, by day the sun throws one, and only where its light gets past the roof.
+
+## The Move
+
+`src/demo.js` directs a move at `#/move/<shirt number>`: an intro, four passes and a goal by the project's own player. Pass trails, the pitchside monitor and captions are drawn on one 2D canvas above the scene, so the same frames can be recorded to MP4, or WebM where the browser has no MP4 recorder. The steps and results in `src/moves.js` come from the project documents. Pictures that use invented data are labelled "Made-up example".
 
 ## Open play and the kickabout
 

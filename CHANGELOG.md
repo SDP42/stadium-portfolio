@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0 · December 2026
+- The Move: every starter's project plays out as a passing move. Four passes are the four steps that make it work, the goal is the result, and it can be saved as a video.
+- The ground and its campus rebuilt from photos of the Etihad: ramp towers, masts and cables, glazed sides, the hotel and covered square, Co-op Live, the athletics arena, the academy, canal, tram line and terraces.
+- Six views from outside: Orbit, Skyline, Pennines, Canal, On foot and From above.
+- Blue hour, a fourth time of day and the one new visitors see first.
+- A physically based sky with ray-marched clouds, sun shadows, flowing water, cloth flags and reflections.
+- New footballers: one continuous body each over a skeleton, sculpted faces, printed kits, and their own height, build, skin, hair and boots. The rivals are now a World XI.
+- Faster inside: 200 draw calls and 3.5 million triangles a frame, from about 1,450 and 8.5 million.
+- Corrected: the 2.1.0 note said fog reached every surface. It reached the main ones; now it does outdoors too.
+
 ## 2.1.0 · December 2026
 - Marks: semester 5 SGPA 10, CGPA 9.75, on the site and in the résumé.
 - Baked lighting: floodlight, open sky and light bounced off the grass now fall naturally across the stands, crowd and pitch.
