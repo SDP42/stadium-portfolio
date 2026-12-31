@@ -1,6 +1,7 @@
 // Checks src/data.js before every build: required fields, matching description lengths
 // (the site's cards are designed around them) and a project document for every project.
 import { squad, bench, projectDoc, THEMES, allProjects, passes, news, wins } from '../src/data.js';
+import { moves } from '../src/moves.js';
 import { existsSync } from 'node:fs';
 
 const errors = [];
@@ -20,7 +21,14 @@ range('bench tagline', bench.map((b) => [b.title, b.tagline.length]), 76, 88);
   else if (!existsSync(new URL(`../public${doc}`, import.meta.url))) errors.push(`${p.title}: ${doc} is missing`);
 });
 
-const routes = new Set(['#/stadium', '#/squad', '#/goal', '#/skills', '#/about', '#/honours', '#/bench', '#/resume', '#/penalty', '#/kickabout', '#/contact', ...allProjects.map((p) => p.href)]);
+const KINDS = ['wave', 'chat', 'bars', 'graph', 'table', 'gates', 'cards', 'doc', 'sum', 'chart'];
+squad.forEach(({ no, title }) => {
+  const m = moves[no];
+  if (!m || m.steps.length !== 4 || m.goal?.length !== 2) { errors.push(`${title}: The Move needs four steps and a goal`); return; }
+  m.steps.forEach(([name, say, kind]) => { if (!KINDS.includes(kind) || say.length > 100) errors.push(`${title}, "${name}": unknown picture, or a caption of ${say.length} characters (at most 100)`); });
+});
+
+const routes = new Set(['#/stadium', '#/squad', '#/goal', '#/skills', '#/about', '#/honours', '#/bench', '#/resume', '#/penalty', '#/kickabout', '#/contact', '#/', ...squad.map((p) => `#/move/${p.no}`), ...allProjects.map((p) => p.href)]);
 allProjects.forEach((p) => { if (!THEMES.includes(p.theme)) errors.push(`${p.title}: no valid theme`); });
 if (new Set(allProjects.map((p) => p.slug)).size !== allProjects.length) errors.push('Project slugs must be unique');
 passes.forEach((v) => v.plan.forEach(([href]) => { if (!routes.has(href)) errors.push(`${v.name} pass: ${href} is not a route`); }));

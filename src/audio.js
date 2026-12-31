@@ -105,5 +105,12 @@ export class StadiumAudio {
     this.rainGain.gain.linearRampToValueAtTime(on ? 0.5 : 0, t + 1.5);
   }
 
+  // the stadium's sound as a stream, for recording a video; nothing while sound is off
+  stream() {
+    if (!this.on) return null;
+    if (!this.tap) { this.tap = this.ctx.createMediaStreamDestination(); this.master.connect(this.tap); }
+    return this.tap.stream.clone();
+  }
+
   boom() { this._noise(1.4, { type: 'lowpass', from: 500, to: 60, q: 0.8, gain: 0.7, attack: 0.01 }); }
 }

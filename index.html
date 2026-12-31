@@ -79,6 +79,7 @@
     <div class="timectl" role="group" aria-label="Time of day and weather">
       <button data-time="day" aria-pressed="false" aria-label="Day" title="Day">☀︎<span class="mono">DAY</span></button>
       <button data-time="dusk" aria-pressed="false" aria-label="Golden hour" title="Golden hour">◐<span class="mono">DUSK</span></button>
+      <button data-time="blue" aria-pressed="false" aria-label="Blue hour" title="Blue hour">◓<span class="mono">BLUE</span></button>
       <button data-time="night" aria-pressed="true" aria-label="Night" title="Night">☾<span class="mono">NIGHT</span></button>
       <i class="tc-sep"></i>
       <button id="rainBtn" aria-pressed="false" aria-label="Rain" title="Rain">☂︎<span class="mono">RAIN</span></button>
@@ -133,11 +134,14 @@
       <p class="hero-sub">AI &amp; Data Science undergrad (CGPA 9.75) and 5× hackathon winner. I build ML and GenAI systems that turn raw data into decisions. This is my stadium. Eleven projects are on the pitch.</p>
       <div class="hero-cta">
         <a href="#/stadium" data-link class="btn btn-primary">Enter the stadium <span>→</span></a>
-        <button type="button" class="btn btn-ghost" data-reel>Watch the highlights <span>▶</span></button>
+        <a href="#/move/9" data-link class="btn btn-ghost">Watch a project play <span>▶</span></a>
         <a href="#/resume" data-link class="btn btn-ghost">Résumé <span>↓</span></a>
       </div>
       <a href="#/squad/9" data-link class="captain-chip"><span class="mono">★ CAPTAIN</span><b>MIRAGE</b><small>deepfake social-engineering defence · 201 commits</small><i>→</i></a>
       <p class="pass-line"><button type="button" id="ticketBtn">Choose your match ticket</button></p>
+      <div class="cam-row view-row" id="viewRow" role="group" aria-label="Campus views">
+        <button type="button" data-out="orbit" aria-pressed="true">Orbit</button><button type="button" data-out="tele">Skyline</button><button type="button" data-out="hills">Pennines</button><button type="button" data-out="canal">Canal</button><button type="button" data-out="walk">On foot</button><button type="button" data-out="air">From above</button>
+      </div>
     </div>
     <div class="scroll-cue mono" aria-hidden="true"><i></i>Scroll to enter</div>
   </section>
@@ -337,6 +341,15 @@
       <button type="button" class="btn btn-ghost" data-reel>Watch again</button>
     </div>
   </div>
+
+  <!-- The Move: a project played out on the pitch -->
+  <canvas class="move-canvas" id="moveCanvas" aria-hidden="true" hidden></canvas>
+  <p class="sr-only" id="moveLive" aria-live="polite"></p>
+  <div class="move-bar" id="moveBar" role="group" aria-label="The Move controls" hidden>
+    <b id="moveTitle"></b><span class="move-segs" id="moveSegs" aria-hidden="true"></span><span class="move-tag">Recording</span>
+    <button type="button" id="movePause">Pause</button><button type="button" id="moveNext">Next pass</button><button type="button" id="moveExit">Exit</button>
+  </div>
+  <section class="move-end" id="moveEnd" aria-label="Full time" hidden></section>
 
   <!-- Highlights reel controls -->
   <div class="reel" id="reel" role="group" aria-label="Highlights" hidden>

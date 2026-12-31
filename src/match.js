@@ -3,7 +3,8 @@
 // penalty shootout mini-game.
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { makeFigure, bodyMat, FIGURE_SCALE } from './people.js';
+import { bodyMat, FIGURE_SCALE } from './people.js';
+import { makeFigure as build, setFigureLight, sculptWaiting } from './footballer.js';
 
 const TAU = Math.PI * 2;
 export const BALL_R = 0.27;
@@ -13,6 +14,25 @@ const damp = (rate, dt) => 1 - Math.exp(-rate * dt); // the same feel at any fra
 const mix = (a, b, k) => a + (b - a) * k;
 const smooth = (x, a, b) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
+// How each position looks: the shapes and styles you would expect of a side like this, not
+// portraits of anyone. Keyed by the squad's order: GK RB CB CB LB CDM CM CAM RW LW ST.
+const HOME = [
+  { skin: 4, hair: '#17100b', style: 0, beard: true, height: 1.96, build: 1.06 }, { skin: 1, hair: '#0c0c0e', style: 4, height: 1.8, boots: '#e8602a' },
+  { skin: 0, hair: '#17100b', style: 0, beard: true, height: 1.88, build: 1.05 }, { skin: 4, hair: '#33211a', style: 2, height: 1.86, build: 1.05, boots: '#15171c' },
+  { skin: 3, hair: '#17100b', style: 1, height: 1.92, boots: '#d8436f' }, { skin: 4, hair: '#241913', style: 2, height: 1.91, build: 1.02, boots: '#15171c' },
+  { skin: 0, hair: '#5d4025', style: 2, height: 1.84, boots: '#a8c92e' }, { skin: 3, hair: '#17100b', style: 1, beard: true, height: 1.77, boots: '#e8602a' },
+  { skin: 0, hair: '#33211a', style: 4, height: 1.71, build: 0.97, boots: '#a8c92e' }, { skin: 5, hair: '#0c0c0e', style: 1, height: 1.73, build: 1.03 },
+  { skin: 4, hair: '#d6b06a', style: 3, height: 1.95, build: 1.07, boots: '#a8c92e' },
+];
+const WORLD = [
+  { skin: 1, hair: '#17100b', style: 4, height: 1.93, build: 1.05 }, { skin: 2, hair: '#0c0c0e', style: 4, height: 1.81, boots: '#e8602a' },
+  { skin: 0, hair: '#5d4025', style: 3, height: 1.94, build: 1.07, boots: '#15171c' }, { skin: 5, hair: '#0c0c0e', style: 0, height: 1.87, build: 1.06 },
+  { skin: 3, hair: '#17100b', style: 0, height: 1.83, boots: '#2f94dd' }, { skin: 5, hair: '#0c0c0e', style: 1, height: 1.86, build: 1.04, boots: '#15171c' },
+  { skin: 0, hair: '#33211a', style: 2, beard: true, height: 1.74, boots: '#a8c92e' }, { skin: 4, hair: '#5d4025', style: 0, beard: true, height: 1.7, build: 1.02, boots: '#2f94dd' },
+  { skin: 3, hair: '#17100b', style: 1, height: 1.8, boots: '#e8602a' }, { skin: 1, hair: '#0c0c0e', style: 4, height: 1.76 },
+  { skin: 2, hair: '#0c0c0e', style: 0, height: 1.83, build: 1.04, boots: '#a8c92e' },
+];
+
 export class Match {
   constructor(stadium, squad) {
     this.st = stadium;
@@ -20,13 +40,14 @@ export class Match {
     this.agents = [];
     this.players = [];
     this.time = 0;
-    bodyMat.envMap = stadium.envTex; bodyMat.envMapIntensity = 0.35;
+    bodyMat.envMap = stadium.envTex; bodyMat.envMapIntensity = 0.35; setFigureLight(stadium.envTex, 0.35);
+    const makeFigure = (o) => build({ ...o, fine: !stadium.mobile });
 
-    // our XI (sky blue; the captain in gold; keeper in charcoal)
+    // our XI (sky blue; the captain wears a gold armband; keeper in charcoal)
     squad.forEach((p, i) => {
       const gold = !!p.captain, keeper = p.pos === 'GK';
-      const base = gold ? '#e0ab35' : keeper ? '#1d2230' : '#3d9fe0';
-      const f = makeFigure({ base, trim: gold ? '#cf9a28' : keeper ? '#2a3142' : '#3291d3', number: p.no, socksCol: base, skin: i, look: i, gloves: keeper ? '#d4ff3a' : null, gold });
+      const base = keeper ? '#1d2230' : '#4aa8e4';
+      const f = makeFigure({ base, trim: keeper ? '#2a3142' : '#3a98d8', number: p.no, name: p.title.toUpperCase().replace(/[^A-Z0-9 -].*$/, '').split(' ').slice(0, 2).join(' '), socksCol: base, look: HOME[i], seed: i, gloves: keeper ? '#d4ff3a' : null, gold });
       const a = this.addAgent(f, p.at, 'home', i);
       a.data = p;
       a.keeper = p.pos === 'GK';
@@ -39,12 +60,12 @@ export class Match {
         const keeper = p.pos === 'GK';
         if (stadium.mobile && !['GK', 'CB', 'CDM'].includes(p.pos)) return;
         const base = keeper ? '#39ff88' : '#c8102e';
-        const f = makeFigure({ base, trim: keeper ? '#2bd86f' : '#a00d24', number: null, shortsCol: '#15171c', socksCol: keeper ? '#39ff88' : '#c8102e', skin: i + 3, look: i * 3 + 2, gloves: keeper ? '#ffffff' : null });
+        const f = makeFigure({ base, trim: keeper ? '#2bd86f' : '#a00d24', number: p.no, club: 'WORLD XI', name: p.posName.toUpperCase(), shortsCol: '#15171c', socksCol: keeper ? '#39ff88' : '#c8102e', look: WORLD[i], seed: i + 11, gloves: keeper ? '#ffffff' : null });
         const a = this.addAgent(f, [-p.at[0] * 0.92, -p.at[1] * 0.9 + (i % 2 ? 2 : -2)], 'away', i);
         if (keeper) { this.awayKeeper = a; a.keeper = true; }
       });
       if (!stadium.mobile) {
-      const rf = makeFigure({ base: '#101216', trim: '#f2d22e', shortsCol: '#101216', socksCol: '#101216', skin: 1, look: 4 });
+      const rf = makeFigure({ base: '#101216', trim: '#f2d22e', shortsCol: '#101216', socksCol: '#101216', look: { skin: 1, hair: '#241913', style: 4, height: 1.8 } });
       this.ref = this.addAgent(rf, [-6, 14], 'ref', 0);
       }
     }
@@ -268,8 +289,7 @@ export class Match {
   }
 
   // Tour finale: the striker smashes it into the top corner.
-  shootGoal() {
-    const striker = this.players[this.players.length - 1];
+  shootGoal(striker = this.players[this.players.length - 1]) {
     if (this.owner !== striker) this.giveBall(striker);
     this.juggler = null;
     striker.heading = Math.atan2(52.5 - striker.pos.x, 2.4 - striker.pos.z);
@@ -281,15 +301,14 @@ export class Match {
       this.launch(this.ball.position.clone(), end, { duration: 0.42, height: 1.1, lofted: false }).then(() => {
         this.ball.position.copy(end);
         res(end);
-        this.celebrate();
+        this.celebrate(striker);
         gsap.to(this.ball.position, { y: BALL_R, x: 53.2, duration: 0.8, ease: 'bounce.out' });
       });
     }, 220));
   }
 
   // After a goal the home side runs to the scorer, then drifts back to shape
-  celebrate() {
-    const striker = this.players[this.players.length - 1];
+  celebrate(striker = this.players[this.players.length - 1]) {
     const spot = striker.pos.clone();
     striker.cheer = 5;
     for (const a of this.players) {
@@ -398,7 +417,7 @@ export class Match {
     T.knee[0] = 0.07 + stride * (0.28 + 1.5 * Math.max(0, -c) ** 1.4); T.knee[1] = 0.07 + stride * (0.28 + 1.5 * Math.max(0, c) ** 1.4);
     // arms: opposite the legs, elbows folding with pace
     T.sh[0] = s * stride * 0.85 + still * breath * 0.02; T.sh[1] = -s * stride * 0.85 - still * breath * 0.02;
-    T.el[0] = T.el[1] = -0.28 - run * 0.65 - sprint * 0.55;
+    T.el[0] = T.el[1] = -0.38 - run * 0.65 - sprint * 0.55;
     T.shz[0] = -0.11 - run * 0.05; T.shz[1] = 0.11 + run * 0.05;
     let y = 0.93 - stride * 0.045 + Math.abs(c) * stride * 0.05 + breath * 0.003, lean = run * 0.07 + sprint * 0.16, wide = 0.085, rate = 22;
 
@@ -432,6 +451,7 @@ export class Match {
     for (const i of [0, 1]) {
       a.legs[i].hip.rotation.x = J.hip[i] += (T.hip[i] - J.hip[i]) * e;
       a.legs[i].knee.rotation.x = J.knee[i] += (T.knee[i] - J.knee[i]) * e;
+      a.legs[i].foot.rotation.x = THREE.MathUtils.clamp(-(J.hip[i] + J.knee[i]) * 0.75, -0.35, 0.45); // feet stay near flat, toes trail
       a.arms[i].sh.rotation.x = J.sh[i] += (T.sh[i] - J.sh[i]) * e;
       a.arms[i].sh.rotation.z = J.shz[i] += (T.shz[i] - J.shz[i]) * e2;
       a.arms[i].el.rotation.x = J.el[i] += (T.el[i] - J.el[i]) * e2;
@@ -453,9 +473,13 @@ export class Match {
 
   beat(t) { return (t * 1.25) % 1; } // keepy-uppy clock: 0 and 1 are touches
 
+  // send every visible player's pose to the GPU before the frame is drawn
+  sendPoses(renderer) { for (const a of this.agents) if (a.root.visible) a.send(renderer); }
+
   // ------------------------------------------------------------ frame
   update(dt) {
     this.time += dt;
+    sculptWaiting(3);
     this.openPlay(dt);
     const t = this.time;
     const ball = this.ball.position;
@@ -502,6 +526,7 @@ export class Match {
 
       this.pose(a, dt, t, speed, run, turn, toBall);
 
+      a.setDetail(this.st.camera.position.distanceTo(a.pos));
       a.root.position.copy(a.pos);
       a.root.rotation.y = a.heading;
       for (let k = 0; k < 5; k++) this.shadowAt.setXY(n++, a.pos.x, a.pos.z);

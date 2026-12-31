@@ -1,5 +1,5 @@
-// Everybody in the stadium: sculpted, articulated footballers, the staff round the
-// pitch, and the low-poly spectator that fills the stands. All procedural.
+// The staff round the pitch and the low-poly spectator that fills the stands, plus the
+// colours everyone shares. The footballers themselves are in footballer.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -7,8 +7,8 @@ const TAU = Math.PI * 2;
 export const FIGURE_SCALE = 1.2; // a touch larger than life so players read from the stands
 
 export const SKINS = ['#e3b48c', '#b5794f', '#7d4f33', '#cf9a6e', '#edc6a3', '#5f3c28'];
-const HAIRS = ['#17100b', '#33211a', '#0c0c0e', '#5d4025', '#241913'];
-const BOOTS = ['#f4f6f8', '#15171c', '#e8602a', '#a8c92e', '#2f94dd'];
+export const HAIRS = ['#17100b', '#33211a', '#0c0c0e', '#5d4025', '#241913'];
+export const BOOTS = ['#f4f6f8', '#15171c', '#e8602a', '#a8c92e', '#2f94dd'];
 
 // ------------------------------------------------------------ geometry helpers
 const cache = new Map();
@@ -102,63 +102,6 @@ function head(skin, hair, style, beard) {
     if (beard) parts.push(paint(new THREE.SphereGeometry(0.102, 16, 6, 0, Math.PI, 1.78, 0.95).scale(0.79, 1.24, 0.96).translate(0, 0.004, 0.004), hair, 1.25));
     return mergeGeometries(parts.map((g) => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); g.deleteAttribute('uv'); return g; }));
   });
-}
-
-// ------------------------------------------------------------ shirts
-function shirtTexture(base, trim, number) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-  const x = c.getContext('2d'), w = 512, h = 256;
-  x.fillStyle = base; x.fillRect(0, 0, w, h);
-  x.fillStyle = trim; for (let i = 0; i < 16; i++) x.fillRect(i * 32 + 13, 0, 6, h);       // tonal pinstripe
-  // soft folds, so the cloth never looks like plastic
-  for (let i = 0; i < 26; i++) {
-    const px = Math.random() * w, dark = i % 2;
-    const g = x.createLinearGradient(px - 16, 0, px + 16, 0);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, dark ? 'rgba(0,10,30,.13)' : 'rgba(255,255,255,.1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.fillRect(px - 16, 60 + Math.random() * 60, 32, h);
-  }
-  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillRect(0, 0, w, 9);                                                                  // collar
-  if (number != null) {
-    x.font = '900 112px Archivo, Arial, sans-serif'; x.fillText(number, w * 0.5, h * 0.53);   // back
-    x.font = '900 30px Archivo, Arial, sans-serif';
-    for (const cx of [0, w]) x.fillText('SDP42', cx, h * 0.54);                             // chest, across the seam
-    x.beginPath(); x.arc(34, h * 0.35, 9, 0, TAU); x.fill();                                // crest
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
-// ------------------------------------------------------------ articulated footballer
-export function makeFigure({ base, trim, number, shortsCol = '#c6d0db', socksCol = base, skin = 0, gloves, gold, look = 0 }) {
-  const skinCol = SKINS[skin % SKINS.length], hairCol = HAIRS[look % HAIRS.length];
-  const shirt = cached(`shirt|${base}|${trim}|${number}`, () => new THREE.MeshStandardMaterial({ map: shirtTexture(base, trim, number), roughness: 0.82, emissive: base, emissiveIntensity: 0 }));
-  shirt.envMap = bodyMat.envMap; shirt.envMapIntensity = bodyMat.envMapIntensity;
-  const group = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
-  const mesh = (parent, g, m = bodyMat) => { const o = new THREE.Mesh(g, m); parent.add(o); return o; };
-
-  const root = new THREE.Group();
-  const body = group(root);               // whole-body lean and dives
-  const pelvis = group(body, 0, 0.93);
-  mesh(pelvis, hips(shortsCol));
-  const boot = BOOTS[(look + skin) % BOOTS.length];
-  const legs = [-1, 1].map((s) => {
-    const hip = group(pelvis, 0.085 * s, -0.01); mesh(hip, thigh(shortsCol, skinCol));
-    const knee = group(hip, 0, -0.43); mesh(knee, shin(socksCol, skinCol, boot));
-    return { hip, knee };
-  });
-  const chest = group(pelvis);            // turns against the hips when running
-  mesh(chest, trunk(), shirt); mesh(chest, neck(skinCol));
-  const arms = [-1, 1].map((s, i) => {
-    const sh = group(chest, 0.176 * s, 0.468); mesh(sh, upperArm(base, skinCol, gold && i === 0));
-    const el = group(sh, 0, -0.27); mesh(el, foreArm(skinCol, gloves));
-    sh.rotation.z = 0.1 * s;
-    return { sh, el };
-  });
-  const headG = group(chest, 0, 0.72, 0.012);
-  mesh(headG, head(skinCol, hairCol, look % 5, look % 4 === 1));
-  root.scale.setScalar(FIGURE_SCALE);
-  return { root, body, pelvis, chest, head: headG, legs, arms, shirt };
 }
 
 // ------------------------------------------------------------ staff: the same body, frozen in a pose

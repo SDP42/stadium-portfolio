@@ -13,6 +13,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Match, BALL_R } from './match.js';
 import { spectatorGeometry, staffGeometry } from './people.js';
 import { createBaker, lightWithBake, BAKED } from './bake.js';
+import { Sky, TIMES } from './sky.js';
+import { OutdoorLight, LIGHT_GLSL, CASTS, makeNormals } from './outdoor.js';
+import { buildCampus } from './campus.js';
 import gsap from 'gsap';
 
 const TAU = Math.PI * 2;
@@ -66,7 +69,7 @@ const TIERS = [[1, 2], [4, 5], [7, 8]]; // seating segments of STAND
 const ROOF_OPEN = { A: 72, B: 53, n: 4 };
 const SHELL = { A: 120, B: 101, n: 4 };
 // saddle roof: lower at the ends, higher along the sides
-const roofOutY = (t) => 45.5 + 6.5 * Math.abs(Math.sin(t)) ** 3;
+const roofOutY = (t) => 45.5 + 10 * Math.abs(Math.sin(t)) ** 4;
 const roofInY = (t) => 47.5 + 3.5 * Math.abs(Math.sin(t)) ** 3;
 
 // Exponential-squared fog for hand-written shaders, matching what three.js does to its own.
@@ -95,8 +98,8 @@ export class Stadium {
     this.renderer.toneMappingExposure = 1.05;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x070c15, 0.0014);
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.3, 4000);
+    this.scene.fog = new THREE.FogExp2(0x070c15, 0.0005);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.3, 6000);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -114,6 +117,13 @@ export class Stadium {
       uFogD: { value: this.scene.fog.density },
       uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 },
     };
+    this.sunDir = new THREE.Vector3(...TIMES.night.sun);
+    Object.assign(this.uniforms, {
+      uSunDir: { value: this.sunDir }, uSunCol: { value: new THREE.Vector3() }, uAmb: { value: new THREE.Vector3(...TIMES.night.amb) }, uBounce: { value: new THREE.Vector3(...TIMES.night.bounce) },
+      uAlpen: { value: 0 }, uShadowMap: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uOcc: { value: null }, uTaps: { value: mobile ? 5 : 12 },
+      ...makeNormals(),
+    });
+    this.mirrorGLSL = MIRROR;
     this.shellColor = { a: new THREE.Color('#62c8ff'), b: new THREE.Color('#62c8ff'), chase: 0, power: 0 };
 
     this.anchors = {};
@@ -122,7 +132,10 @@ export class Stadium {
 
     this.baker = createBaker({ se, opening: ROOF_OPEN, roofY: roofInY, stand: STAND, bowl: BOWL });
     this.buildSky();
+    const before = new Set(this.scene.children);
     this.buildGround();
+    // everything on the campus except the ground itself: skipped while the camera is down inside the bowl
+    this.campusOnly = this.scene.children.filter((o) => !before.has(o) && o !== this.campus.ground && !o.isLight);
     this.buildPitch();
     this.buildBowl();
     this.buildShell();
@@ -138,9 +151,10 @@ export class Stadium {
     this.buildFireworks();
     // every hand-written surface takes the same fog as the rest
     const seen = new Set();
-    this.scene.traverse((o) => { const m = o.material; if (m?.isShaderMaterial && m.uniforms.uFogD && m.fog !== false && m.blending === THREE.NormalBlending && !seen.has(m)) { seen.add(m); hazy(m); } });
+    this.scene.traverse((o) => { const m = o.material; if (m?.isShaderMaterial && m.uniforms.uFogD && !m.userData.airy && m !== this.sky.dome.material && m.blending === THREE.NormalBlending && !seen.has(m)) { seen.add(m); hazy(m); } });
     this.buildMirror();
     this.buildPost();
+    this.light.bakeOcclusion(mobile);
 
     // Camera rig state: base pose + transient effects
     this.rig = {
@@ -171,157 +185,38 @@ export class Stadium {
 
   // ---------------------------------------------------------------- world
   buildSky() {
-    this.sunDir = new THREE.Vector3(0.55, 0.62, 0.35).normalize();
-    const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(2500, 32, 16),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide, depthWrite: false, fog: false,
-        uniforms: { ...this.uniforms, uSun: { value: this.sunDir } },
-        vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-        fragmentShader: `varying vec3 vP; uniform float uLights, uDay, uTime, uDusk, uRain; uniform vec3 uSun;
-          float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-          float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-            return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-          void main(){ vec3 d = normalize(vP); float h = d.y;
-            // night
-            vec3 nTop = vec3(0.012,0.016,0.035);
-            vec3 nHor = mix(vec3(0.04,0.05,0.09), vec3(0.07,0.1,0.16), uLights);
-            vec3 night = mix(nHor, nTop, smoothstep(-0.02, 0.35, h)) + vec3(0.1,0.25,0.4) * exp(-abs(h)*28.) * 0.3 * uLights;
-            // day: sky blue gradient, warm horizon, sun disc and drifting clouds
-            vec3 dTop = vec3(0.1,0.33,0.75), dHor = vec3(0.6,0.76,0.92);
-            vec3 day = mix(dHor, dTop, pow(smoothstep(-0.05, 0.6, h), 0.7));
-            float sd = max(dot(d, uSun), 0.);
-            day += vec3(1., .9, .7) * (pow(sd, 900.) * 6. + pow(sd, 12.) * .25);
-            vec2 cp = d.xz / max(h, .05) * 1.2 + uTime * .01;
-            float cl = smoothstep(.55, .85, noise(cp) * .65 + noise(cp * 2.3) * .35) * smoothstep(.02, .25, h);
-            day = mix(day, vec3(1.), cl * .75);
-            vec3 c = mix(night, day, uDay);
-            // golden hour: purple zenith, burning horizon, low sun
-            vec3 duskC = mix(vec3(1., .52, .26), vec3(.16, .14, .34), pow(smoothstep(-0.04, 0.55, h), .6));
-            duskC += vec3(1., .6, .3) * (pow(sd, 400.) * 5. + pow(sd, 6.) * .45);
-            duskC = mix(duskC, vec3(1., .7, .55), cl * .45);
-            c = mix(c, duskC, uDusk);
-            // rain: low grey overcast
-            vec3 overcast = mix(vec3(.05,.055,.065), vec3(.42,.45,.5), max(uDay, uDusk * .6)) * (.8 + .2 * smoothstep(-.1, .5, h));
-            c = mix(c, overcast, uRain * .85);
-            gl_FragColor = vec4(c,1.); }`,
-      })
-    );
-    this.scene.add(sky);
-
-    // stars (fade out by day)
-    const n = this.mobile ? 900 : 1600;
-    const p = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const v = new THREE.Vector3().randomDirection();
-      v.y = Math.abs(v.y) * 0.9 + 0.08;
-      v.normalize().multiplyScalar(2000);
-      p.set([v.x, v.y, v.z], i * 3);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    this.stars = new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0xdde6ff, fog: false, transparent: true, opacity: 0.85 }));
-    this.scene.add(this.stars);
+    this.sky = new Sky(this.renderer, this.scene, this.uniforms, this.mobile);
+    this.stars = { material: { get opacity() { return this.u.value; }, set opacity(v) { this.u.value = v; }, u: this.sky.live.stars } };
+    this.light = new OutdoorLight(this.renderer, this.scene, this.uniforms, this.mobile);
   }
 
   buildGround() {
-    const g = new THREE.Mesh(
-      new THREE.CircleGeometry(1800, 96),
-      new THREE.ShaderMaterial({
-        uniforms: this.uniforms,
-        vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-        fragmentShader: `varying vec3 vW; uniform vec3 uCam; uniform float uLights, uDay, uRain, uTime; ${MIRROR}
-          float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-          float cp(vec2 p, vec2 c, vec2 h){ vec2 q = abs(p - c) - h; return step(max(q.x, q.y), 0.); }
-          void main(){
-            vec2 p = vW.xz; float d = length(p / vec2(1.12, 1.));
-            // zones: esplanade paving, lawns, ring road, city
-            float plaza = 1. - smoothstep(205., 215., d);
-            float road = smoothstep(296., 300., d) * (1. - smoothstep(318., 322., d));
-            // the long approach path from the south-east
-            vec2 dir = normalize(vec2(.62, .78));
-            float along = dot(p, dir), across = abs(dot(p, vec2(-dir.y, dir.x)) + sin(along * .02) * 18.);
-            float path = step(150., along) * step(along, 700.) * (1. - smoothstep(9., 11., across));
-            float paved = max(plaza, path);
-            // tiles
-            vec2 tg = abs(fract(p / 3.) - .5);
-            float tile = smoothstep(.47, .5, max(tg.x, tg.y));
-            vec3 dayPave = vec3(.47, .49, .52) - tile * .06 + (hash(floor(p / 3.)) - .5) * .03;
-            vec3 dayGrass = vec3(.22, .38, .17) + (hash(floor(p / 4.)) - .5) * .04;
-            vec3 dayRoad = vec3(.18, .19, .21) + step(.96, fract(atan(p.y, p.x) * 60.)) * step(abs(d - 309.), .4) * .5;
-            vec3 dayC = mix(mix(dayGrass, dayPave, paved), dayRoad, road);
-            float lot = max(cp(p, vec2(195., 170.), vec2(60., 32.)), max(cp(p, vec2(-205., -140.), vec2(55., 34.)), cp(p, vec2(215., -150.), vec2(48., 30.))));
-            float bay = step(fract(p.x / 2.8), .05) * step(fract(p.y / 14.), .72);
-            dayC = mix(dayC, vec3(.17, .18, .2) + bay * .55, lot);
-            dayC *= mix(.55, 1., smoothstep(1700., 600., d));
-            // night: dark, with lamp pools on the paving and blue spill from the shell
-            vec3 nightC = mix(vec3(.012,.02,.012), vec3(.03,.032,.04) - tile * .01, paved);
-            nightC = mix(nightC, vec3(.018,.02,.024) + bay * .03, lot);
-            nightC = mix(nightC, vec3(.02,.02,.025), road);
-            vec2 lp = fract(p / 26.) - .5;
-            nightC += vec3(1., .78, .45) * exp(-dot(lp, lp) * 40.) * .12 * paved;
-            nightC += vec3(.12,.38,.6) * exp(-max(d-120.,0.)/40.) * .35 * uLights;
-            nightC *= 1. - smoothstep(600., 1700., d);
-            vec3 gc = mix(nightC, dayC, uDay);
-            gc *= 1. - uRain * .35;
-            // polished paving at night, puddles in the rain
-            if (uMirrorOn > .001 && d < 420.) {
-              float f = pow(1. - abs(normalize(uCam - vW).y), 2.);
-              vec2 pc = p * .09; vec2 pi = floor(pc), pf = fract(pc); pf = pf * pf * (3. - 2. * pf);
-              float pool = smoothstep(.42, .6, mix(mix(hash(pi), hash(pi + vec2(1, 0)), pf.x), mix(hash(pi + vec2(0, 1)), hash(pi + vec2(1, 1)), pf.x), pf.y));
-              float k = paved * uMirrorOn * mix(.1 + .34 * f, .16 + .66 * f, uRain) * mix(1. - uDay * .75, 1., uRain) * mix(1. - tile * .5, .25 + .75 * pool, uRain);
-              vec2 wob = vec2(sin(p.x * 3. + uTime * 5.), sin(p.y * 3.4 + uTime * 4.)) * .0016 * uRain;
-              gc = mix(gc, mirrored(vW, wob, mix(1.6, .4 + (1. - pool) * 3., uRain)), k);
-            }
-            gl_FragColor = vec4(gc, 1.);
-          }`,
-      })
-    );
-    g.rotation.x = -Math.PI / 2;
-    g.position.y = -0.05;
-    this.ground = g;
-    this.scene.add(g);
+    this.campus = buildCampus(this);
+    this.ground = this.campus.ground;
     this.buildSurroundings();
+  }
+
+  // the club flag: sky blue and white halves with the initials
+  flagTexture() {
+    return (this._flag ||= canvasTex(256, 160, (x, w, h) => {
+      x.fillStyle = '#5bb8ee'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4f8fc'; x.fillRect(0, h * 0.36, w, h * 0.28);
+      x.fillStyle = '#12305c'; x.font = '900 46px Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SDP42', w / 2, h / 2 + 2);
+    }));
   }
 
   // Trees, street lamps, fans walking in, traffic, and a city skyline.
   buildSurroundings() {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
     const rnd = (a, b) => a + Math.random() * (b - a);
-    const inPlaza = (x, z) => Math.hypot(x / 1.12, z) < 215;
-    const onPath = (x, z) => { const al = x * 0.62 + z * 0.78, ac = Math.abs(-x * 0.78 + z * 0.62 + Math.sin(al * 0.02) * 18); return al > 140 && al < 710 && ac < 14; };
-    const onRoad = (x, z) => { const d = Math.hypot(x / 1.12, z); return d > 292 && d < 326; };
-
-    // trees: trunk + two-lobe crown
-    const N = this.mobile ? 120 : 240;
-    const nearAcademy = (x, z, r) => Math.hypot(x + 330, z + 290) < r;
-    const trunkG = new THREE.CylinderGeometry(0.35, 0.5, 4, 6); trunkG.translate(0, 2, 0);
-    const crownG = mergeGeometries([new THREE.IcosahedronGeometry(3.2, 0).translate(0, 6.2, 0), new THREE.IcosahedronGeometry(2.4, 0).translate(0.8, 8.3, 0.3)]);
-    const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: '#3b2a1e' }), N);
-    const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), N);
-    let k = 0;
-    for (let tries = 0; k < N && tries < N * 20; tries++) {
-      const a = Math.random() * TAU, r = rnd(222, 520);
-      const x = Math.cos(a) * r * 1.12, z = Math.sin(a) * r;
-      if (onPath(x, z) || onRoad(x, z) || nearAcademy(x, z, 120)) continue;
-      const sc = rnd(1.2, 2);
-      m4.compose(v.set(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * TAU), s.set(sc, sc, sc));
-      trunks.setMatrixAt(k, m4); crowns.setMatrixAt(k, m4);
-      crowns.setColorAt(k, new THREE.Color().setHSL(0.27 + Math.random() * 0.06, 0.45, 0.22 + Math.random() * 0.1));
-      k++;
-    }
-    trunks.count = crowns.count = k;
-    this.scene.add(trunks, crowns);
-
     // street lamps along the approach path and round the plaza
     const lamps = [];
     for (let al = 160; al < 700; al += 46) for (const side of [-1, 1]) {
       const px = 0.62 * al, pz = 0.78 * al, off = -Math.sin(al * 0.02) * 18 + side * 12;
       lamps.push([px - 0.78 * off, pz + 0.62 * off]);
     }
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; lamps.push([Math.cos(a) * 212 * 1.12, Math.sin(a) * 212]); }
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; lamps.push([Math.cos(a) * 182, Math.sin(a) * 158]); }
     const poleG = new THREE.CylinderGeometry(0.12, 0.16, 7, 6); poleG.translate(0, 3.5, 0);
-    const poles = new THREE.InstancedMesh(poleG, new THREE.MeshLambertMaterial({ color: '#2b3038' }), lamps.length);
+    const poles = new THREE.InstancedMesh(this.plain(poleG, '#2b3038', 0.5, 0.6), this.outdoorMaterial, lamps.length);
     const heads = new Float32Array(lamps.length * 3);
     lamps.forEach(([x, z], i) => { poles.setMatrixAt(i, m4.makeTranslation(x, 0, z)); heads.set([x, 7.1, z], i * 3); });
     this.scene.add(poles);
@@ -360,7 +255,7 @@ export class Stadium {
             fwd = -vec2(.62, .78);
           } else {                          // stroll round the esplanade
             float a = route.y * 6.2832 + t * 6.2832 * sign(route.z) * .25;
-            float r = 168. + abs(route.z) * 3.;
+            float r = 141. + abs(route.z) * 1.7;
             base = vec3(cos(a) * r * 1.12, 0., sin(a) * r);
             fwd = normalize(vec2(-sin(a), cos(a)));
           }
@@ -377,70 +272,11 @@ export class Stadium {
     fans.frustumCulled = false;
     this.scene.add(fans);
 
-    // traffic on the ring road: headlights one way, tail-lights the other
-    const C = this.mobile ? 60 : 140;
-    const cp = new Float32Array(C * 3), ca = new Float32Array(C * 2);
-    for (let i = 0; i < C; i++) ca.set([Math.random(), i % 2], i * 2);
-    const cg = new THREE.BufferGeometry();
-    cg.setAttribute('position', new THREE.BufferAttribute(cp, 3));
-    cg.setAttribute('lane', new THREE.BufferAttribute(ca, 2));
-    const cars = new THREE.Points(cg, new THREE.ShaderMaterial({
-      uniforms: this.uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec2 lane; uniform float uTime, uDay; varying vec3 vC;
-        void main(){ float dirn = lane.y > .5 ? 1. : -1.;
-          float a = (lane.x + uTime * .006 * dirn) * 6.2832; float r = 304. + lane.y * 10.;
-          vec4 mv = modelViewMatrix * vec4(cos(a) * r * 1.12, 1., sin(a) * r, 1.);
-          gl_Position = projectionMatrix * mv; gl_PointSize = 700. / -mv.z;
-          vC = (lane.y > .5 ? vec3(1., .95, .8) : vec3(1., .15, .1)) * (1. - uDay * .85); }`,
-      fragmentShader: `varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vC * exp(-d * 9.) * 2., 1.); }`,
-    }));
-    cars.frustumCulled = false;
-    this.scene.add(cars);
-
-    // east-Manchester low-rise: brick terraces and a few blocks, lit windows at night
-    const B = this.mobile ? 160 : 380;
-    const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-    const city = new THREE.InstancedMesh(box, null, B);
-    const bseed = new Float32Array(B);
-    for (let i = 0; i < B; i++) {
-      let a, r, x, z;
-      do { a = Math.random() * TAU; r = rnd(440, 1500); x = Math.cos(a) * r; z = Math.sin(a) * r; } while (nearAcademy(x, z, 130) || onPath(x, z));
-      const tall = Math.random() < 0.05;
-      const w = rnd(10, 26), d = rnd(9, 20), h = tall ? rnd(32, 62) : rnd(7, 15);
-      m4.compose(v.set(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random()), s.set(w, h, d));
-      city.setMatrixAt(i, m4);
-      bseed[i] = Math.random();
-    }
-    box.setAttribute('bseed', new THREE.InstancedBufferAttribute(bseed, 1));
-    city.material = new THREE.ShaderMaterial({
-      uniforms: this.uniforms,
-      vertexShader: `attribute float bseed; varying vec3 vL; varying vec3 vN; varying float vS;
-        void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vL = w.xyz;
-          vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vS = bseed; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `varying vec3 vL; varying vec3 vN; varying float vS; uniform float uDay;
-        float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-        void main(){
-          vec2 f = abs(vN.x) > .5 ? vL.zy : vL.xy;
-          vec2 cell = floor(f / vec2(3.4, 3.2)), g = fract(f / vec2(3.4, 3.2));
-          float roof = step(.9, vN.y);
-          float win = step(.28, g.x) * step(g.x, .72) * step(.3, g.y) * step(g.y, .75) * (1. - roof);
-          float lit = step(.62, hash(cell + vS * 13.));
-          vec3 night = vec3(.02, .025, .035) + win * lit * vec3(1., .78, .45) * .8;
-          float shade = .55 + .45 * max(dot(vN, normalize(vec3(.55, .62, .35))), 0.);
-          vec3 brick = mix(vec3(.42, .22, .16), vec3(.55, .5, .46), step(.65, vS));
-          vec3 day = mix(mix(brick, vec3(.2, .24, .3), win * .8), vec3(.34, .33, .34), roof) * shade;
-          vec3 c = mix(night, day, uDay);
-          c = mix(c, mix(vec3(.04,.05,.09), vec3(.62,.76,.9), uDay), smoothstep(450., 1500., length(vL.xz)) * .75);
-          gl_FragColor = vec4(c, 1.);
-        }`,
-    });
-    this.scene.add(city);
-
     // parked cars in the marked bays
-    const lots = [[195, 170, 60, 32], [-205, -140, 55, 34], [215, -150, 48, 30]];
+    const lots = [[-10, -236, 126, 50], [-10, -236, 126, 50], [262, 60, 46, 62]];
     const carG = mergeGeometries([new THREE.BoxGeometry(1.8, 0.7, 4.2).translate(0, 0.55, 0), new THREE.BoxGeometry(1.55, 0.55, 2.1).translate(0, 1.15, -0.2)]);
-    const CARS = this.mobile ? 90 : 240;
-    const cars2 = new THREE.InstancedMesh(carG, new THREE.MeshLambertMaterial({ color: '#ffffff' }), CARS);
+    const CARS = this.mobile ? 150 : 420;
+    const cars2 = new THREE.InstancedMesh(this.plain(carG, '#ffffff', 0.25, 0.3), this.outdoorMaterial, CARS);
     const paints = ['#e8eaee', '#1a1c22', '#9aa2ad', '#b3202a', '#27406e', '#e8eaee', '#5c636d'];
     for (let i = 0; i < CARS; i++) {
       const [cx, cz, hw, hh] = lots[i % lots.length];
@@ -449,24 +285,9 @@ export class Stadium {
       cars2.setMatrixAt(i, m4.makeTranslation(x, 0, z));
       cars2.setColorAt(i, new THREE.Color(paints[i % paints.length]));
     }
-    cars2.frustumCulled = false;
+    cars2.frustumCulled = false; cars2.layers.enable(CASTS); poles.layers.enable(CASTS); poles.frustumCulled = false;
     this.scene.add(cars2);
 
-    // the academy stadium with its blue running track, and the teal-roofed halls
-    const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
-    const ac = new THREE.Group(); ac.position.set(-330, 0, -290);
-    const track = new THREE.Mesh(new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2).scale(62, 1, 42), lam('#2c4f9e')); track.position.y = 0.06;
-    const field = new THREE.Mesh(new THREE.PlaneGeometry(66, 42).rotateX(-Math.PI / 2), lam('#2f8a3a')); field.position.y = 0.12;
-    ac.add(track, field);
-    for (const side of [0, Math.PI]) {
-      ac.add(new THREE.Mesh(surface(20, 1, (u, w) => { const a = side + Math.PI / 2 + (u - .5) * 1.9; return [Math.cos(a) * (64 + w * 12), w * 10, Math.sin(a) * (44 + w * 12)]; }), lam('#e6e8ea', { side: THREE.DoubleSide })));
-    }
-    this.scene.add(ac);
-    for (const [x, z, w, h, d, roof] of [[-70, -390, 120, 15, 60, '#6e7276'], [70, -392, 95, 13, 58, '#74c2b4']]) {
-      const hall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), lam('#7c8087')); hall.position.set(x, 0, z);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(w + 2, 1.2, d + 2), lam(roof)); top.position.set(x, h + .6, z);
-      this.scene.add(hall, top);
-    }
   }
 
   buildPitch() {
@@ -554,10 +375,10 @@ export class Stadium {
           c = min(c, vec3(.74, .78, .76)); // painted lines are paint, not neon
           // a watered pitch: the boards and stands smear across it, far more so in the rain
           if (uMirrorOn > .001) {
-            float f = pow(1. - abs(normalize(uCam - vW).y), 2.2), rip = vn(vW.xz * vec2(5., 5.)) - .5;
+            float f = pow(clamp(1. - abs(normalize(uCam - vW).y), 0., 1.), 2.2), rip = vn(vW.xz * vec2(5., 5.)) - .5;
             vec3 m = mirrored(vW, vec2(rip * .012, rip * .035) * mix(1.4, .7, uRain), mix(3.6, 2., uRain));
             c = mix(c, m, f * uMirrorOn * mix(.3 * (1. - uDay * .85), .74, uRain));
-          } else if (uRain > .01) c += vec3(.5, .55, .65) * pow(1. - abs(normalize(uCam - vW).y), 3.) * uRain * .3 * flood;
+          } else if (uRain > .01) c += vec3(.5, .55, .65) * pow(clamp(1. - abs(normalize(uCam - vW).y), 0., 1.), 3.) * uRain * .3 * flood;
           if (uSpot.z > .01) c *= mix(1., .55 + .95 * smoothstep(11., 3., length(vW.xz - uSpot.xy)), uSpot.z);
           gl_FragColor = vec4(c, 1.);
         }`,
@@ -823,24 +644,13 @@ export class Stadium {
     this.seatCount = seats.length;
 
     // big flags waving from the front rows
-    const flagTex = canvasTex(256, 160, (x, w, h) => {
-      for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#4fb8f5'; x.fillRect(0, (i * h) / 6, w, h / 6 + 1); }
-      x.fillStyle = '#0b2a52'; x.font = '900 46px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SDP42', w / 2, h / 2);
-    });
-    const flagMat = new THREE.ShaderMaterial({
-      uniforms: { ...this.uniforms, map: { value: flagTex } }, side: THREE.DoubleSide,
-      vertexShader: `varying vec2 vUv; uniform float uTime, uRain; void main(){ vUv = uv; vec3 p = position;
-          float k = uv.x * (1. + uRain * .7); p.z += sin(uTime*(4. + uRain * 2.) + p.x*1.6) * .35 * k; p.y += sin(uTime*3. + p.x*2.) * .12 * k;
-          gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
-      fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform float uLights, uDay, uTime;
-        void main(){ vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * .52 * (0.25 + .75 * max(uLights, uDay)) * (.8 + .2 * sin(vUv.x * 9. + uTime * 4.)), 1.); }`,
-    });
+    const { cloths, clothMaterial } = this.campus;
     for (let i = 0; i < 12; i++) {
       const u = (i + 0.25) / 12;
       if (u > 0.38 && u < 0.62) continue; // not over the tifo
       const [x, y, z] = pt(u, 4 + (i % 3) * 3, 3.5 + (i % 3) * 2.2);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.5, 16, 8), flagMat);
-      flag.geometry.translate(2, 0, 0);
+      const flag = new THREE.Mesh(cloths[i % cloths.length].geometry, clothMaterial);
+      flag.scale.setScalar(0.8);
       flag.position.set(x, y + 3.2, z);
       flag.rotation.y = Math.atan2(-x, -z) + Math.PI / 2;
       this.scene.add(flag);
@@ -880,8 +690,8 @@ export class Stadium {
 
     this.shellMat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: common(), vertexShader: vert,
-      fragmentShader: `varying vec2 vUv; varying vec3 vW; ${norm}
-        uniform vec3 uA, uB, uCam; uniform float uChase, uPower, uTime, uDay, uLights;
+      fragmentShader: `varying vec2 vUv; varying vec3 vW; ${LIGHT_GLSL} ${norm}
+        uniform vec3 uA, uB; uniform float uChase, uPower;
         void main(){
           vec3 c;
           if (norm(uCam.xz) < norm(vW.xz)) { c = mix(vec3(.03, .035, .045), vec3(.26, .28, .32), uDay); }
@@ -889,30 +699,40 @@ export class Stadium {
             float y = vW.y;
             float mull = step(.43, abs(fract(vUv.x * 300.) - .5));
             float trans = step(.45, abs(fract(y / 3.5) - .5));
-            float glass = step(7., y) * step(y, 27.);
-            float banner = glass * step(fract(vUv.x * 8. + .06), .1);
+            float glass = 0.;
+            float banner = 0.;
             float band = smoothstep(1.2, .9, abs(y - 29.5));
+            vec2 sideQ = abs(vW.xz) / vec2(${SHELL.A}., ${SHELL.B}.); float side = step(sideQ.x, sideQ.y); float fin = side * step(.4, abs(fract(vUv.x * 150.) - .5)) * step(15., y);
+            float poster = side * step(2., y) * step(y, 14.5) * step(.14, fract(vW.x / 23. + .5)) * step(abs(vW.x), 100.);
             float louvre = step(27., y) * (.5 + .5 * sin(y * 9.));
+            glass = side * step(1., y) * step(y, 47.) * (1. - fin) * (1. - poster) + (1. - side) * step(abs(y - 20.), 2.2); banner = poster;
             vec3 led = mix(uA, uB, (.5 + .5 * sin(vUv.x * 37.7 - uTime * 2.)) * uChase);
             // day: grey cladding base, dark glazing with silver mullions, metal top
             vec3 day = vec3(.5, .52, .55) - smoothstep(.03, .0, abs(fract(vUv.x * 120.) - .5) - .47) * .05;
             day = mix(day, mix(vec3(.13, .17, .22), vec3(.6, .64, .68), max(mull, trans)), glass);
-            if (y > 27.) day = vec3(.56, .58, .62) - louvre * .05;
-            day = mix(day, vec3(.25, .55, .85), banner * .9);
+            day = mix(day, vec3(.74, .76, .79), fin); if (side < .5 && glass < .5) day = vec3(.6, .62, .65) - .06 * step(.5, fract(y * .7)) - .05 * step(.97, fract(vUv.x * 60.));
+            vec2 pb = vec2(fract(vW.x / 23. + .5), y / 14.5); vec3 art = mix(vec3(.16, .5, .78), vec3(.03, .07, .17), step(.5, fract(floor(vW.x / 23. + .5) * .5 + .25))); art = mix(art, vec3(.8, .92, 1.), .75 * step(abs(length((pb - vec2(.57, .52)) * vec2(1.6, 1.)) - .27), .025)); art = mix(art, vec3(.45, .78, .98), step(.86, fract(pb.x * 1.5 + pb.y * .8)) * .5);
+            day = mix(day, art, banner);
             // night: lit concourses, glowing banners and a sky-blue crown
             vec3 night = vec3(.03, .035, .05);
-            night = mix(night, mix(vec3(.75, .6, .4) * (.2 + .8 * uLights), vec3(.05), max(mull, trans)), glass);
-            night = mix(night, led * 1.1 * uPower, banner);
+            night = mix(night, mix(vec3(.75, .6, .4) * (.12 + .6 * uLights) * (.35 + .65 * smoothstep(46., 12., y)), vec3(.05), max(mull, trans)), glass);
+            night = mix(night, vec3(.09, .11, .14), fin);
+            night = mix(night, pow(art, vec3(1.5)) * (.35 + .75 * uPower), banner);
             night += led * band * uPower * 1.5;
-            c = mix(night, day, uDay);
+            // day colours are the cladding's own; light, sky reflections and shadow come from the shared model
+            vec2 g = vW.xz / vec2(${SHELL.A}., ${SHELL.B}.); vec3 N = normalize(vec3(g.x * g.x * g.x / ${SHELL.A}., 0., g.y * g.y * g.y / ${SHELL.B}.));
+            float pane = glass * (1. - max(mull, trans)) * (1. - banner); N = normalize(N + vec3(0., louvre * .35, 0.) + vec3(-N.z, 0., N.x) * (fract(vUv.x * 300.) - .5) * .05 * pane + vec3(-N.z, 0., N.x) * (fract(vUv.x * 150.) - .5) * .5 * fin);
+            c = pbr(pow(day, vec3(1.7)), mix(.5, .07, pane), mix(.35, .1, pane), N, vW, min(occ(vW.xz + N.xz * 3.) + .15, .55 + .45 * smoothstep(0., 14., y))) + night * (1. - uDay);
+            c = aerial(c, vW);
           }
           gl_FragColor = vec4(c, 1.);
         }`,
     });
+    this.shellMat.userData.airy = true;
     this.roofMat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: common(), vertexShader: vert,
-      fragmentShader: `varying vec2 vUv; varying vec3 vW;
-        uniform vec3 uA, uCam; uniform float uPower, uDay, uDusk, uRain;
+      fragmentShader: `varying vec2 vUv; varying vec3 vW; ${LIGHT_GLSL}
+        uniform vec3 uA; uniform float uPower, uDusk;
         void main(){
           vec2 q = abs(vW.xz) / vec2(${SHELL.A}., ${SHELL.B}.);
           float ridge = smoothstep(.014, .0, abs(q.x - q.y));
@@ -923,11 +743,12 @@ export class Stadium {
           vec3 c;
           if (uCam.y > vW.y) {
             // top: pale metal sheet, glazed panels with a dark grid, corner ridges
-            vec3 d = vec3(.72, .74, .77) - seam * .05 + step(q.x, q.y) * .03;
-            d = mix(d, vec3(.84, .88, .9) - max(rib, purlin) * .42, glazed);
+            vec3 d = vec3(.6, .615, .63) - seam * .06 + step(q.x, q.y) * .02; d = mix(d, vec3(.86), step(.93, abs(fract(vUv.x * 36.) - .5) * 2.) * (1. - glazed) * .8);
+            d = mix(d, mix(vec3(.66, .67, .64), vec3(.5, .51, .5), max(rib * .8, purlin * .5)), glazed);
             d -= ridge * .25;
             vec3 n = mix(vec3(.05, .06, .075) + seam * .01, uA * .14 * uPower + vec3(.03) - max(rib, purlin) * .02, glazed);
-            c = mix(n, d, uDay);
+            vec3 N = normalize(cross(dFdx(vW), dFdy(vW))); if (N.y < 0.) N = -N; N = normalize(N + vec3(vW.z, 0., -vW.x) / length(vW.xz) * (fract(vUv.x * 300.) - .5) * .12);
+            c = aerial(pbr(pow(d, vec3(1.8)), mix(.42, .3, glazed), mix(.55, .1, glazed), N, vW, 1.) + n * (1. - uDay), vW);
           } else {
             // underside: dark steel with heavy ribs; sky glows through the glazing
             vec3 d = mix(vec3(.13, .14, .16), vec3(.82, .88, .94), glazed);
@@ -939,22 +760,28 @@ export class Stadium {
           gl_FragColor = vec4(c, 1.);
         }`,
     });
+    this.roofMat.userData.airy = true;
     const fasciaMat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: common(), vertexShader: vert,
-      fragmentShader: `uniform float uDay, uPower; uniform vec3 uA;
-        void main(){ gl_FragColor = vec4(mix(vec3(.13, .15, .18) + uA * .12 * uPower, vec3(.86, .88, .9), uDay), 1.); }`,
+      fragmentShader: `varying vec3 vW; ${LIGHT_GLSL} uniform float uPower; uniform vec3 uA;
+        void main(){ vec2 g = vW.xz / vec2(${SHELL.A}., ${SHELL.B}.); vec3 N = normalize(vec3(g.x * g.x * g.x / ${SHELL.A}., .0, g.y * g.y * g.y / ${SHELL.B}.));
+          gl_FragColor = vec4(aerial(pbr(vec3(.68, .7, .72), .4, .2, N, vW, 1.) + (vec3(.05, .06, .08) + uA * .12 * uPower) * (1. - uDay), vW), 1.); }`,
     });
-    this.scene.add(new THREE.Mesh(facadeGeo, this.shellMat), new THREE.Mesh(roofGeo, this.roofMat), new THREE.Mesh(fasciaGeo, fasciaMat));
+    fasciaMat.userData.airy = true;
+    const shell = [new THREE.Mesh(facadeGeo, this.shellMat), new THREE.Mesh(roofGeo, this.roofMat), new THREE.Mesh(fasciaGeo, fasciaMat)];
+    shell.forEach((m) => m.layers.enable(CASTS));
+    this.scene.add(...shell);
 
     // drum towers: one instanced mesh, a ramp stripe sheared into a real spiral
-    const H = 26, bands = 5, bh = H / bands;
-    const dark = [.17, .19, .23], grey = [.6, .62, .65], sky = [.36, .66, .92], white = [.86, .87, .89], disc = [.3, .31, .34];
+    const H = 23, bands = 5, bh = H / bands;
+    const dark = [.1, .115, .14], grey = [.5, .52, .56], sky = [.36, .66, .92], white = [.66, .67, .69], disc = [.2, .21, .24];
     const prof = [];
     for (let j = 0; j < bands; j++) {
       const y = j * bh;
-      prof.push([7, y, dark], [7, y + bh * .46, dark], [8.2, y + bh * .5, grey], [8.2, y + bh * .66, grey], [8.2, y + bh * .66, sky], [8.2, y + bh * .86, sky], [8.2, y + bh * .86, grey], [8.2, y + bh * .98, grey], [7, y + bh, dark]);
+      prof.push([11.2, y, dark], [11.2, y + bh * .52, dark], [12, y + bh * .56, grey], [12, y + bh * .64, grey], [12, y + bh * .64, sky], [12, y + bh * .84, sky], [12, y + bh * .84, grey], [12, y + bh * .92, grey], [11.2, y + bh, dark]);
     }
-    prof.push([9.8, H, disc], [9.8, H + .7, disc], [3.6, H + 1.4, disc], [3.4, H + 1.4, white], [3.4, H + 5.2, white], [.7, H + 7, grey]);
+    // a flat rim, a concrete drum, then the cone the mast grows out of
+    prof.push([13, H, disc], [13, H + 1, disc], [5.4, H + 1.5, disc], [5.2, H + 1.5, white], [5.2, H + 4.6, white], [6.2, H + 4.8, disc], [6.2, H + 5.3, grey], [1.3, H + 12, disc]);
     const rows = prof.length - 1, SEG = 28;
     const towerGeo = surface(SEG, rows, (u, v) => {
       const [r, y] = prof[Math.round(v * rows)], a = u * TAU;
@@ -965,62 +792,73 @@ export class Stadium {
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= SEG; i++) col.set(prof[j][2], (j * (SEG + 1) + i) * 3);
     towerGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 
-    // four along each end, two on each long side; masts on the end towers
+    // four along each long side, every one carrying a mast
     const spots = [];
-    for (const base of [0, Math.PI]) for (const o of [-.48, -.17, .17, .48]) spots.push({ t: base + o, mast: true });
-    for (const base of [Math.PI / 2, Math.PI * 1.5]) for (const o of [-.62, .62]) spots.push({ t: base + o, mast: false });
+    for (const side of [-1, 1]) for (const x of [-76, -26, 26, 76]) spots.push({ x, z: side * (SHELL.B * (1 - (x / SHELL.A) ** 4) ** 0.25 + 15), side });
     const towers = new THREE.InstancedMesh(towerGeo, new THREE.ShaderMaterial({
       uniforms: { ...this.uniforms, uSun: { value: this.sunDir } }, side: THREE.DoubleSide,
-      vertexShader: `attribute vec3 color; varying vec3 vC; varying vec3 vN; varying float vY;
-        void main(){ vC = color; vY = position.y; vN = normalize(mat3(instanceMatrix) * normal);
+      vertexShader: `attribute vec3 color; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying float vY;
+        void main(){ vC = color; vY = position.y; vW = (instanceMatrix * vec4(position, 1.)).xyz; vN = normalize(mat3(instanceMatrix) * normal);
           gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }`,
-      fragmentShader: `varying vec3 vC; varying vec3 vN; varying float vY; uniform float uDay, uLights; uniform vec3 uSun;
+      fragmentShader: `varying vec3 vC; varying vec3 vN; varying vec3 vW; varying float vY; ${LIGHT_GLSL}
         void main(){
-          float nl = abs(dot(normalize(vN), uSun));
-          vec3 d = vC * (.48 + .72 * nl);
+          vec3 N = normalize(vN); if (dot(N, uCam - vW) < 0.) N = -N;
+          vec3 d = pbr(pow(vC, vec3(1.6)), .45, .15, N, vW, .6 + .4 * smoothstep(0., 10., vY));
           float glow = step(.3, vC.b - vC.r);
           vec3 n = vC * (.14 + .2 * exp(-vY / 9.)) + vec3(.3, .62, 1.) * glow * (.15 + 1.1 * uLights);
-          gl_FragColor = vec4(mix(n, d, uDay), 1.);
+          gl_FragColor = vec4(aerial(d + n * (1. - uDay) * .9, vW), 1.);
         }`,
     }), spots.length);
+    towers.material.userData.airy = true;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), yA = new THREE.Vector3(0, 1, 0);
-    const steel = new THREE.MeshLambertMaterial({ color: '#aeb6c0', emissive: '#262c34' });
-    const mastGeo = new THREE.CylinderGeometry(.42, 1, 1, 8); mastGeo.translate(0, .5, 0);
+    const mastGeo = this.plain(new THREE.CylinderGeometry(.42, 1, 1, 10).translate(0, .5, 0), '#6b737d', 0.35, 0.6), steel = this.outdoorMaterial;
     const struts = [], cables = [];
     const strut = (from, to, r = 1) => struts.push({ from, to, r });
+    const edge = (x, side) => [x, roofOutY(Math.atan2(SHELL.B, x)), side * SHELL.B * (1 - Math.min(0.97, Math.abs(x) / SHELL.A) ** 4) ** 0.25];
     spots.forEach((s, i) => {
-      const [x, z] = se(s.t, SHELL.A + 17, SHELL.B + 17, SHELL.n);
-      const out = new THREE.Vector3(x, 0, z).normalize();
-      q.setFromAxisAngle(yA, Math.atan2(out.z, -out.x));
+      const { x, z, side } = s;
+      q.setFromAxisAngle(yA, side > 0 ? Math.PI / 2 : -Math.PI / 2);
       towers.setMatrixAt(i, m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(1, 1, 1)));
-      if (!s.mast) return;
-      const base = new THREE.Vector3(x, H + 6, z);
-      const top = base.clone().addScaledVector(out, 8).add(new THREE.Vector3(0, 48, 0));
-      strut(base, top);
-      for (let k = -3; k <= 3; k++) {
-        const tt = s.t + k * .05, [rx, rz] = se(tt, SHELL.A, SHELL.B, SHELL.n);
-        cables.push(top.x, top.y, top.z, rx, roofOutY(tt), rz);
-      }
-      cables.push(top.x, top.y, top.z, x + out.x * 28, .2, z + out.z * 28);
+      const base = new THREE.Vector3(x, H + 9, z), top = new THREE.Vector3(x * 1.16, H + 57, z + side * 5);
+      strut(base, top, 1.25);
+      for (let k = -4; k <= 4; k++) cables.push(top.x, top.y - 1, top.z, ...edge(x * 0.96 + k * 7, side));
+      for (const o of [-9, 9]) cables.push(top.x, top.y - 1, top.z, x + o, H + 1, z + side * 6);
+      const [ix, iz] = [x * 0.62, side * ROOF_OPEN.B]; cables.push(top.x, top.y - 1, top.z, ix, 51, iz); // on to the ring round the opening
     });
-    // V-shaped struts along the long sides
-    for (const base of [Math.PI / 2, Math.PI * 1.5]) for (const o of [-.2, .2]) {
-      const t = base + o, [rx, rz] = se(t, SHELL.A, SHELL.B, SHELL.n);
-      const out = new THREE.Vector3(rx, 0, rz).normalize();
-      const apex = new THREE.Vector3(rx, roofOutY(t) + 12, rz).addScaledVector(out, 5);
-      for (const s of [-1, 1]) {
-        const [gx, gz] = se(t + s * .09, SHELL.A + 16, SHELL.B + 16, SHELL.n);
-        strut(new THREE.Vector3(gx, 0, gz), apex);
+    // the north and south stands stand higher, under their own roofs hung from A-frame masts
+    const ends = [], tri = (...p) => ends.push(...p.flat()), quad = (a, b, d, e) => tri(a, b, d, a, d, e);
+    for (const e of [-1, 1]) {
+      const P = (x, y, z) => [e * x, y, z], S = 12;
+      const inner = (k) => { const z = -66 + 132 * k; return P(ROOF_OPEN.A * (1 - Math.min(0.985, Math.abs(z) / 70) ** 4) ** 0.25 + 1, 51.5 + 2.5 * Math.sin(k * Math.PI), z); };
+      const outer = (k) => P(128 - 13 * Math.abs(2 * k - 1) ** 3, 63 + 4 * Math.sin(k * Math.PI), -80 + 160 * k);
+      for (let i = 0; i < S; i++) { const a = i / S, b = (i + 1) / S, foot = (p, y) => [p[0], y, p[2]];
+        quad(inner(a), inner(b), outer(b), outer(a)); quad(outer(a), outer(b), foot(outer(b), 0), foot(outer(a), 0)); quad(inner(a), inner(b), foot(inner(b), inner(b)[1] - 2), foot(inner(a), inner(a)[1] - 2)); }
+      for (const k of [0, 1]) { const a = inner(k), b = outer(k); const w = [e * 113, 0, b[2]], u = [e * 113, 49, b[2]]; quad(b, [b[0], 0, b[2]], w, u); tri(a, b, u); tri(a, u, [a[0], 49.5, a[2]]); }
+      for (const z of [-44, 44]) {
+        const top = new THREE.Vector3(e * 119, 98, z * 0.96);
+        for (const [dx, dz] of [[-9, -10], [-9, 10], [10, -9], [10, 9]]) strut(new THREE.Vector3(e * (116 + dx), 64, z + dz), top, 1.15);
+        for (let k = 0; k <= 6; k++) { const t = z < 0 ? k / 12 : 0.5 + k / 12; cables.push(top.x, top.y, top.z, ...inner(t)); const mid = inner(t).map((v, n) => (v + outer(t)[n]) / 2); cables.push(top.x, top.y, top.z, ...mid); }
       }
-      for (let k = -2; k <= 2; k++) { const tt = t + k * .05, [cx, cz] = se(tt, SHELL.A, SHELL.B, SHELL.n); cables.push(apex.x, apex.y, apex.z, cx, roofOutY(tt), cz); }
     }
+    const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(ends, 3)); eg.computeVertexNormals();
+    const endMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...this.uniforms }, vertexShader: 'varying vec3 vW, vN; void main(){ vW = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec3 vW, vN; ${LIGHT_GLSL}
+        void main(){
+          vec3 N = normalize(vN); if (dot(N, uCam - vW) < 0.) N = -N; float top = step(.6, abs(N.y)), rib = fract(vW.z / 1.1), beam = step(.93, fract(vW.z / 11. + .5)); vec3 a, em = vec3(0.); float ro = .4, me = .5;
+          if (top > .5 && N.y < 0.) { a = mix(vec3(.1, .105, .115), vec3(.05), beam); me = 0.; }
+          else if (top > .5) { float clearRoof = step(abs(vW.x), 88.) * step(fract(vW.z / 5.5), .93); a = mix(mix(vec3(.6, .62, .64), vec3(.8), beam), vec3(.12, .17, .22), clearRoof); ro = mix(ro, .1, clearRoof); N = normalize(N + vec3(0., 0., (rib - .5) * .22 * (1. - clearRoof))); }
+          else { float slat = fract((vW.x + vW.z) / 1.7), low = step(vW.y, 26.); a = mix(vec3(.3, .32, .35), vec3(.23, .25, .28), low) * (.9 + .1 * step(.08, fract(vW.y / 2.6))) * (1. - .35 * low * step(slat, .3)); N = normalize(N + vec3(-N.z, 0., N.x) * (slat - .5) * .35 * low); float w = step(abs(vW.y - 42.), 2.) + step(abs(vW.y - 33.), 1.5) + step(abs(vW.y - 52.), 2.4) * step(100., abs(vW.x)); if (w > .5 && fract((vW.x + vW.z) / 2.4) > .1) { a = vec3(.03, .04, .05); ro = .08; em = vec3(1., .78, .5) * .5 * uLights; } }
+          gl_FragColor = vec4(aerial(pbr(a, ro, me, N, vW, top > .5 ? 1. : .6 + .4 * smoothstep(0., 12., vW.y)) + em * (1. - uDay), vW), 1.);
+        }` });
+    endMat.userData.airy = true;
+    const endRoofs = new THREE.Mesh(eg, endMat); endRoofs.layers.enable(CASTS); this.scene.add(endRoofs);
     const masts = new THREE.InstancedMesh(mastGeo, steel, struts.length);
-    struts.forEach(({ from, to }, i) => {
+    struts.forEach(({ from, to, r }, i) => {
       const dir = to.clone().sub(from), len = dir.length();
       q.setFromUnitVectors(yA, dir.normalize());
-      masts.setMatrixAt(i, m4.compose(from, q, new THREE.Vector3(1, len, 1)));
+      masts.setMatrixAt(i, m4.compose(from, q, new THREE.Vector3(r, len, r)));
     });
-    towers.frustumCulled = masts.frustumCulled = false;
+    towers.frustumCulled = masts.frustumCulled = false; towers.layers.enable(CASTS); masts.layers.enable(CASTS);
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cables, 3));
     this.scene.add(towers, masts, new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xc4ccd6, transparent: true, opacity: .75 })));
   }
@@ -1169,7 +1007,8 @@ export class Stadium {
     this.anchors.about = new THREE.Vector3(0, 2.4, 40.5);
 
     // dugouts: glass bubbles either side of the tunnel
-    const glass = new THREE.MeshPhysicalMaterial({ color: '#bfe3ff', roughness: 0.05, transmission: 0.6, transparent: true, opacity: 0.35, metalness: 0, side: THREE.DoubleSide });
+    // not `transmission`: one refracting material makes three.js draw every solid object a second time
+    const glass = new THREE.MeshStandardMaterial({ color: '#bfe3ff', roughness: 0.05, transparent: true, opacity: 0.24, metalness: 0, side: THREE.DoubleSide, depthWrite: false });
     for (const x of [-12, 12]) {
       const d = new THREE.Group();
       const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI, 0, Math.PI / 2), glass);
@@ -1360,9 +1199,9 @@ export class Stadium {
     } else if (mode === 'goal') {
       x.fillStyle = '#d4ff3a';
       x.font = '900 320px Archivo, Arial, sans-serif';
-      x.fillText('GOAL!', w / 2, h / 2 - 20);
+      x.fillText(data.big || 'GOAL!', w / 2, h / 2 - 20, w - 120);
       x.fillStyle = '#fff'; x.font = '600 48px "JetBrains Mono", monospace';
-      x.fillText('SDP42 1 – 0 BUGS', w / 2, h - 70);
+      x.fillText(data.small || 'SDP42 1 – 0 BUGS', w / 2, h - 70, w - 100);
     } else {
       x.fillStyle = '#1e78c8'; x.fillRect(0, 0, w, 90);
       x.fillStyle = '#fff'; x.font = '800 52px Archivo, Arial, sans-serif';
@@ -1514,16 +1353,30 @@ export class Stadium {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.42, 0.84);
     this.composer.addPass(this.bloom);
     this.fx = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uAmt: { value: 0 }, uVig: { value: 1 }, uFlash: { value: 0 }, uShutter: { value: 0 }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() } },
+      uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uAmt: { value: 0 }, uVig: { value: 1 }, uFlash: { value: 0 }, uShutter: { value: 0 }, uShaft: { value: 1 }, uSteps: { value: this.mobile ? 6 : 12 }, uSunDir: this.uniforms.uSunDir, uSunCol: this.uniforms.uSunCol, uCam: this.uniforms.uCam, uLights: this.uniforms.uLights, uDay: this.uniforms.uDay, uRain: this.uniforms.uRain, uTime: this.uniforms.uTime, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 uInv, uPrev; uniform float uAmt, uVig, uFlash, uShutter; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 uInv, uPrev; uniform float uAmt, uVig, uFlash, uShutter, uShaft, uSteps, uLights, uDay, uRain, uTime; uniform vec3 uSunDir, uSunCol, uCam; varying vec2 vUv;
+        float open(vec2 p) { vec2 q = p / vec2(${ROOF_OPEN.A}., ${ROOF_OPEN.B}.); q *= q; return sqrt(sqrt(dot(q, q))); }
+        // light hanging in the air: sun shafts through the roof opening, floodlit haze, and the glow above the ground at night
+        vec3 shafts(vec3 to) {
+          vec3 v = to - uCam; float far = min(length(v), 900.); v = normalize(v);
+          vec3 a = (vec3(-112., 0., -93.) - uCam) / v, b = (vec3(112., 105., 93.) - uCam) / v, lo = min(a, b), hi = max(a, b);
+          float t0 = max(max(lo.x, max(lo.y, lo.z)), 0.), t1 = min(min(hi.x, min(hi.y, hi.z)), far); if (t1 <= t0) return vec3(0.);
+          float ds = (t1 - t0) / uSteps, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), sun = 0., lamp = 0., up = step(.03, uSunDir.y);
+          for (float i = 0.; i < uSteps; i++) {
+            vec3 p = uCam + v * (t0 + (i + j) * ds); float r = open(p.xz), dust = .75 + .25 * sin(p.x * .11 + uTime * .2 + sin(p.z * .13)) * sin(p.y * .17 - uTime * .12);
+            if (p.y < 48.) { sun += up * smoothstep(1.03, .95, open(p.xz + uSunDir.xz / max(uSunDir.y, .05) * (48. - p.y))) * dust; lamp += smoothstep(1.3, .55, r) * (.25 + .75 * p.y / 48.) * dust; }
+            else lamp += 1.5 * smoothstep(1.05, .5, r * (1. - (p.y - 48.) * .002)) * exp(-(p.y - 48.) / 15.) * dust;
+          }
+          return (uSunCol * sun * .00042 + vec3(.72, .86, 1.) * lamp * uLights * (1. - uDay) * .0011) * ds * (1. + uRain * 1.6);
+        }
         void main(){
           vec2 c = vUv - .5; float d = length(c);
           vec3 col = texture2D(tDiffuse, vUv).rgb;
+          vec4 hit = uInv * vec4(vec3(vUv, texture2D(tDepth, vUv).x) * 2. - 1., 1.); hit /= hit.w;
           // motion blur: find where this point was on screen last frame, and smear along the way
           if (uShutter > .001) {
-            vec4 w = uInv * vec4(vec3(vUv, texture2D(tDepth, vUv).x) * 2. - 1., 1.); w /= w.w;
-            vec4 p = uPrev * w; vec2 v = (vUv - (p.xy / p.w * .5 + .5)) * uShutter;
+            vec4 p = uPrev * hit; vec2 v = (vUv - (p.xy / p.w * .5 + .5)) * uShutter;
             float l = length(v); v *= min(1., .035 / max(l, 1e-5));
             if (l > .0007 && p.w > 0.) {
               float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5;
@@ -1531,6 +1384,7 @@ export class Stadium {
               col /= 8.;
             }
           }
+          if (uShaft > .5) col += shafts(hit.xyz);
           // a thump splits the colours for a moment
           if (uAmt > .05) { vec2 s = c * uAmt * .012 * d; col.r = texture2D(tDiffuse, vUv + s).r; col.b = texture2D(tDiffuse, vUv - s).b; }
           col *= 1. - smoothstep(.55, 1.1, d) * .55 * uVig;
@@ -1578,9 +1432,9 @@ export class Stadium {
   }
 
   renderMirror(dt) {
-    const U = this.uniforms, want = this.mirrorOK && U.uLights.value > 0.3 ? Math.max(U.uRain.value, 1 - U.uDay.value * 0.9) : 0;
+    const U = this.uniforms, want = this.mirrorOK && U.uLights.value > 0.3 ? Math.max(U.uRain.value, 1 - U.uDay.value * 0.98, this.nearWater ? 1 : 0) : 0;
     U.uMirrorOn.value += (Math.min(1, want * 1.2) - U.uMirrorOn.value) * (1 - Math.exp(-dt * 3));
-    if (!this.mirrorOK || U.uMirrorOn.value < 0.02) { if (want < 0.02) U.uMirrorOn.value = 0; return; }
+    if (!this.mirrorOK || U.uMirrorOn.value < 0.04) { if (want < 0.04) U.uMirrorOn.value = 0; return; }
     const cam = this.camera, m = this.mirrorCam, v = (this._mv ||= new THREE.Vector3());
     if (cam.position.y < 0.3) return;
     m.position.set(cam.position.x, -cam.position.y, cam.position.z);
@@ -1589,7 +1443,7 @@ export class Stadium {
     m.updateMatrixWorld();
     m.projectionMatrix.copy(cam.projectionMatrix); m.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
     U.uMirrorM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
-    const hide = (this.unmirrored ||= [this.ground, this.pitch, this.apron, this.match.shadows, this.ballShadow, ...this.crowd, ...this.players.map((p) => p.marker)]);
+    const hide = (this.unmirrored ||= [...this.campus.flat, this.pitch, this.apron, this.match.shadows, this.ballShadow, ...this.crowd, ...this.players.map((p) => p.marker)]);
     const shown = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; });
     const rain = this.rain?.visible; if (rain) this.rain.visible = false;
     U.uCam.value.y *= -1; U.uMirror.value = null; // the pass must not read what it is writing
@@ -1675,12 +1529,13 @@ export class Stadium {
   // Day / golden hour / night: sky, sun, fog, exposure, bloom, stars and lights crossfade.
   setTime(mode, duration = 2.4) {
     const P = {
-      day:   { day: 1,    dusk: 0, sun: '#fff1dc', key: 2.6, pos: this.sunDir.clone().multiplyScalar(150), fill: 0.9, hemi: 0.6, fog: '#bcd6ec', dens: 0.00055, exp: 0.82, bloom: 0, stars: 0 },
-      dusk:  { day: 0.55, dusk: 1, sun: '#ffb27a', key: 2.1, pos: new THREE.Vector3(150, 26, 70), fill: 0.7, hemi: 0.5, fog: '#7a5a66', dens: 0.0008, exp: 0.95, bloom: 0.4, stars: 0.25 },
-      night: { day: 0,    dusk: 0, sun: '#f3f6ff', key: 1.8, pos: new THREE.Vector3(30, 120, 40), fill: 1.1, hemi: 0.7, fog: '#070c15', dens: 0.0014, exp: 1.05, bloom: 0.5, stars: 0.85 },
+      day:   { day: 1,    dusk: 0, sun: '#fff1dc', key: 2.6, pos: new THREE.Vector3(...TIMES.day.sun).normalize().multiplyScalar(150), fill: 0.9, hemi: 0.6, fog: '#a9c3da', dens: 0.00034, exp: 0.82, bloom: 0.16 },
+      dusk:  { day: 0.55, dusk: 1, sun: '#ffb27a', key: 2.1, pos: new THREE.Vector3(150, 26, 70), fill: 0.7, hemi: 0.5, fog: '#a8755c', dens: 0.00036, exp: 0.9, bloom: 0.36 },
+      blue:  { day: 0.06, dusk: 0, sun: '#e9f0ff', key: 1.7, pos: new THREE.Vector3(30, 120, 40), fill: 1.0, hemi: 0.65, fog: '#2a3f68', dens: 0.00036, exp: 1.05, bloom: 0.46 },
+      night: { day: 0,    dusk: 0, sun: '#f3f6ff', key: 1.8, pos: new THREE.Vector3(30, 120, 40), fill: 1.1, hemi: 0.7, fog: '#0a101c', dens: 0.0005, exp: 1.05, bloom: 0.5 },
     }[mode];
     this.timeMode = mode;
-    this.isDay = mode !== 'night';
+    this.isDay = mode === 'day' || mode === 'dusk';
     this._key = P.key;
     const U = this.uniforms;
     gsap.to(U.uDay, { value: P.day, duration, ease: 'power2.inOut' });
@@ -1689,8 +1544,10 @@ export class Stadium {
     const sc = new THREE.Color(P.sun);
     gsap.to(this.sun.color, { r: sc.r, g: sc.g, b: sc.b, duration });
     gsap.to(this.sun.position, { x: P.pos.x, y: P.pos.y, z: P.pos.z, duration });
-    const sd = mode === 'dusk' ? P.pos.clone().normalize() : new THREE.Vector3(0.55, 0.62, 0.35).normalize();
-    gsap.to(this.sunDir, { x: sd.x, y: sd.y, z: sd.z, duration });
+    const S = TIMES[mode], live = this.sky.live, to3 = (v, [x, y, z]) => gsap.to(v, { x, y, z, duration });
+    to3(this.sunDir, new THREE.Vector3(...S.sun).normalize().toArray()); to3(U.uSunCol.value, S.light); to3(U.uAmb.value, S.amb); to3(U.uBounce.value, S.bounce);
+    gsap.to(U.uAlpen, { value: S.alpen, duration }); gsap.to(live.gain, { value: S.gain, duration }); gsap.to(live.cover, { value: S.cover, duration }); gsap.to(live.night, { value: S.night, duration });
+    this.skyHurry = duration + 0.6; this.envDue = true;
     gsap.to(this.fill, { intensity: P.fill, duration });
     gsap.to(this.pitchLights, { intensity: P.hemi, duration });
     this._fog = new THREE.Color(P.fog); this._dens = P.dens;
@@ -1700,18 +1557,19 @@ export class Stadium {
     const G = {
       day: { lift: [0, 0.004, 0.012], gain: [1.03, 1.01, 0.96], curve: 0.22, sat: 1.05 },
       dusk: { lift: [0.012, 0, 0.03], gain: [1.07, 0.99, 0.9], curve: 0.26, sat: 1.1 },
+      blue: { lift: [0, 0.008, 0.03], gain: [1.05, 1, 0.95], curve: 0.26, sat: 1.1 },
       night: { lift: [0, 0.006, 0.024], gain: [1.02, 1.01, 0.97], curve: 0.3, sat: 1.06 },
     }[mode], g = this.grade;
     gsap.to(g.uLift.value, { x: G.lift[0], y: G.lift[1], z: G.lift[2], duration }); gsap.to(g.uGain.value, { x: G.gain[0], y: G.gain[1], z: G.gain[2], duration });
     gsap.to(g.uCurve, { value: G.curve, duration }); gsap.to(g.uSat, { value: G.sat, duration });
-    gsap.to(this.stars.material, { opacity: P.stars * (1 - U.uRain.value), duration });
+    gsap.to(this.stars.material, { opacity: S.stars * (1 - U.uRain.value), duration });
   }
 
   applyFog(duration) {
     const r = this.uniforms.uRain.value > 0.5 || this.raining;
     const c = (this._fog || new THREE.Color('#05080d')).clone().lerp(new THREE.Color(this.isDay ? '#9aa3ad' : '#0b0e14'), r ? 0.6 : 0);
     gsap.to(this.scene.fog.color, { r: c.r, g: c.g, b: c.b, duration });
-    gsap.to(this.scene.fog, { density: (this._dens || 0.0011) * (r ? 2.4 : 1), duration });
+    gsap.to(this.scene.fog, { density: (this._dens || 0.0005) * (r ? 2.2 : 1), duration });
   }
 
   // Rain: falling streaks around the camera, overcast sky, wet glossy pitch.
@@ -1720,9 +1578,10 @@ export class Stadium {
     if (!this.rain) { if (!on) return; this.buildRain(); } // built on first use: no cost for visitors who never turn it on
     this.rain.visible = true;
     gsap.to(this.uniforms.uRain, { value: on ? 1 : 0, duration, onComplete: () => { if (!on) this.rain.visible = false; } });
-    gsap.to(this.stars.material, { opacity: on || this.isDay ? 0 : 0.85, duration });
+    gsap.to(this.stars.material, { opacity: on ? 0 : TIMES[this.timeMode || 'night'].stars, duration });
     if (this.uniforms.uLights.value > 0.5) gsap.to(this.sun, { intensity: (this._key || 1.8) * (on ? 0.55 : 1), duration });
     this.applyFog(duration);
+    this.skyHurry = duration + 0.6; this.envDue = true;
   }
 
   buildRain() {
@@ -1786,7 +1645,7 @@ export class Stadium {
     this.celebrateGoal(end);
   }
 
-  celebrateGoal(at) {
+  celebrateGoal(at, result) {
     this.netBulge = 1;
     this.netHit = at.clone();
     this.rig.shake = 1.2;
@@ -1795,7 +1654,7 @@ export class Stadium {
     gsap.to(this.uniforms.uHype, { value: 1, duration: 0.3 });
     gsap.to(this.uniforms.uHype, { value: 0, duration: 3, delay: 6 });
     gsap.fromTo(this.uniforms.uWave, { value: 0 }, { value: 3, duration: 6, ease: 'none' });
-    this.drawScreen('goal');
+    this.drawScreen('goal', result);
   }
 
   cheer(level = 0.8) {
@@ -2019,12 +1878,41 @@ export class Stadium {
     this.trophy.rotation.y += dt * 0.5;
 
     this.bloom.enabled = !this.bloomOff && this.bloom.strength > 0.02;
-    this.adaptQuality(raw);
+    if (!document.body.classList.contains('move-rec')) this.adaptQuality(raw); // recording costs frames of its own
+    // from outside, the crowd is hidden by the shell: do not draw it
+    const outside = Math.hypot(cam.position.x / SHELL.A, cam.position.z / SHELL.B) > 1.05 && (cam.position.y < 85 || cam.position.y < Math.hypot(cam.position.x, cam.position.z) * 0.25);
+    if (outside !== this.outside) { this.outside = outside; for (const m of this.crowd) m.visible = !outside; this.hideInside(outside); }
+    const bowl = Math.hypot(cam.position.x / SHELL.A, cam.position.z / SHELL.B) < 0.9 && cam.position.y < 44;
+    if (bowl !== this.inBowl) { this.inBowl = bowl; for (const o of this.campusOnly) o.visible = !bowl; }
+    this.nearWater = outside && cam.position.y < 14 && Math.abs(cam.position.x - this.campus.canalX(cam.position.z)) < 60;
+    // the sky repaints a strip per frame, faster while the light is changing
+    this.skyHurry = Math.max(0, (this.skyHurry || 0) - dt);
+    if (this.frames < 3) this.sky.flush(); else this.sky.update(cam, this.skyHurry > 0);
+    this.sky.dome.position.copy(cam.position);
+    if (this.envDue && !this.skyHurry) { this.envDue = false; this.sky.bakeEnvironment(); }
+    // the campus still has to throw its shadows if the sun moves while the camera is indoors
+    if (this.inBowl && this.light.due(this.sunDir)) { for (const o of this.campusOnly) o.visible = true; this.light.update(this.sunDir); for (const o of this.campusOnly) o.visible = false; } else this.light.update(this.sunDir);
+    this.campus.update(dt, U.uRain.value);
+    this.campus.mist.material.uniforms.uTall.value = this.renderer.domElement.height;
+    this.match?.sendPoses(this.renderer);
     this.renderMirror(dt);
     this.composer.render();
+    this.onFrame?.();
   }
 
   // Keep motion fluid: if frames run long, shed cost step by step.
+  // players, goals and dugouts sit wholly behind the stands, so they are not drawn from outside either
+  hideInside(on) {
+    if (!on) { this.tucked?.forEach((o) => { o.visible = true; }); this.tucked = null; return; }
+    const box = new THREE.Box3();
+    this.tucked = this.scene.children.filter((o) => {
+      if (!o.isGroup || !o.visible) return false;
+      box.setFromObject(o);
+      return !box.isEmpty() && box.min.x > -90 && box.max.x < 90 && box.min.z > -72 && box.max.z < 72 && box.max.y < 40;
+    });
+    this.tucked.forEach((o) => { o.visible = false; });
+  }
+
   adaptQuality(dt) {
     const q = (this.quality ||= { n: 0, sum: 0, level: 3, wait: 2.5 });
     if (q.level === 0) return;
@@ -2052,7 +1940,7 @@ export class Stadium {
       this.renderer.setPixelRatio(Math.min(1, window.devicePixelRatio));
       this.resize();
     } else {                           // last resort: no glow, half the crowd
-      this.bloomOff = true;
+      this.bloomOff = true; this.fx.uniforms.uShaft.value = 0; this.uniforms.uTaps.value = 5;
       for (const m of this.crowd) m.count = Math.floor(m.count * 0.6);
     }
     q.level--;

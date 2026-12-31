@@ -350,8 +350,8 @@ body[data-view='home'] .crumbs { opacity: 0; }
 .scene-card b { font: 800 16px var(--display); font-stretch: 115%; text-transform: uppercase; letter-spacing: .02em; }
 .scene-card small { font-size: 13px; color: #d3dae5; }
 body[data-view='home'] .scene-card, body[data-view='stadium'] .scene-card { bottom: 64px; }
-body[data-view='stadium'] .scene-card { left: auto; right: var(--gutter); transform: translate(0, 30px); }
-body[data-view='stadium'] .scene-card.show { transform: none; }
+body[data-view='home'] .scene-card, body[data-view='stadium'] .scene-card { left: auto; right: var(--gutter); transform: translate(0, 30px); }
+body[data-view='home'] .scene-card.show, body[data-view='stadium'] .scene-card.show { transform: none; }
 .panel-left ~ .scene-card { }
 
 @media (max-width: 820px) {
@@ -501,6 +501,7 @@ body[data-view='penalty'] .scene-card { bottom: 64px; }
   .daynight { padding: 7px 8px; }
   .daynight .mono { display: none; }
   .hud { top: auto; bottom: 52px; left: 16px; right: auto; width: 200px; }
+  body[data-view='home'] .hud { display: none; }
   body[data-view='player'] .hud, body[data-view='squad'] .hud, body[data-view='about'] .hud, body[data-view='honours'] .hud, body[data-view='bench'] .hud, body[data-view='skills'] .hud, body[data-view='contact'] .hud { display: none; }
   .pen-hud { top: 70px; width: calc(100vw - 32px); }
 }
@@ -557,6 +558,8 @@ body[data-view='penalty'] .scene-card { bottom: 64px; }
 .timectl button:hover { color: #fff; background: rgba(255,255,255,.08); }
 .timectl [data-time='day'][aria-pressed='true'] { background: #ffd36b; color: #2a1d00; }
 .timectl [data-time='dusk'][aria-pressed='true'] { background: linear-gradient(90deg, #ff8a4c, #b05cff); color: #fff; }
+.timectl [data-time='blue'][aria-pressed='true'] { background: linear-gradient(90deg, #2b4fb8, #e07a9a); color: #fff; }
+.view-row { margin-top: 14px; }
 .timectl [data-time='night'][aria-pressed='true'] { background: #1d3a6b; color: #e8eefc; }
 .timectl #rainBtn[aria-pressed='true'] { background: var(--sky); color: #05101e; }
 .tc-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }

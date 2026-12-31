@@ -12,6 +12,7 @@ import { createTrophies, honourLine } from './trophies.js';
 import { createKickabout } from './kickabout.js';
 import { createMatchday } from './matchday.js';
 import { createReel } from './reel.js';
+import { createDemo } from './demo.js';
 import { allProjects, slugOf, profile, squad, bench, skills, education, honours, roles, interests, projectDoc } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -119,6 +120,7 @@ function renderCard(i) {
     <p class="card-tag">${p.tagline}</p>
     ${honourLine(p.title)}
     <div class="card-links">
+      <a class="btn btn-lime" href="#/move/${p.no}" data-link>Watch it play <span>▶</span></a>
       <button class="btn btn-ghost share-btn" type="button" data-share="${p.no}">Share <span>↗</span></button>
       <a class="btn btn-primary" href="${p.repo}" target="_blank" rel="noopener">View on GitHub <span>↗</span></a>
       ${p.live ? `<a class="btn btn-ghost" href="${p.live}" target="_blank" rel="noopener">Live demo <span>↗</span></a>` : ''}
@@ -198,7 +200,7 @@ function playerShot(i) {
 }
 
 const VIEWS = {
-  home:    { shot: () => frame([200, 64, 270], [0, mobile ? 30 : 16, 0], 'right', 0.3), fov: 40, orbit: 0.045, shell: ['#62c8ff', '#62c8ff', 0], hot: true, parent: null, crumb: 'Outside the arena' },
+  home:    { shot: () => frame([150, 74, -318], [0, mobile ? 34 : 22, 0], 'right', 0.3), fov: 40, orbit: 0.03, shell: ['#62c8ff', '#62c8ff', 0], hot: true, parent: null, crumb: 'Outside the arena' },
   stadium: { shot: () => ({ pos: [56, 38, 30], target: [-12, 3, -6] }), fov: 56, orbit: 0.022, shell: ['#62c8ff', '#ffffff', 1], hot: true, parent: 'home', crumb: 'Inside the arena' },
   squad:   { shot: () => frame([0, 118, 52], [0, 0, 0], 'left', 0.2), fov: 44, shell: ['#62c8ff', '#ffffff', 0.6], parent: 'stadium', crumb: 'The pitch · Starting XI' },
   player:  { fov: 46, shell: ['#62c8ff', '#d4ff3a', 0.5], parent: 'squad' },
@@ -210,6 +212,7 @@ const VIEWS = {
   resume:  { shot: () => frame([-40, 22, 4], [-80, 33, 0], 'right', 0.26), fov: 42, shell: ['#62c8ff', '#ffffff', 0.4], parent: 'stadium', crumb: 'Big screen · Résumé' },
   penalty: { shot: () => ({ pos: [33.2, 2.5, 0], target: [52.5, 1.3, 0] }), fov: 38, shell: ['#62c8ff', '#d4ff3a', 1], parent: 'stadium', crumb: 'Penalty spot · Shootout' },
   kickabout: { shot: () => ({ pos: [-5, 5.4, 0], target: [15, 0.9, 0] }), fov: 52, shell: ['#f3c75a', '#62c8ff', 1], parent: 'stadium', crumb: 'On the pitch · Kickabout' },
+  move:    { shell: ['#d4ff3a', '#62c8ff', 1], parent: 'squad', crumb: 'The Move' },
   contact: { shot: () => frame([8, 7, -26], [0, 24, -75], 'right', 0.2), fov: 44, shell: ['#62c8ff', '#ffffff', 1], parent: 'stadium', crumb: 'Press box · Contact' },
 };
 
@@ -220,6 +223,7 @@ const SCENES = {
   stadium: ['Inside the arena', 'Every glowing marker is a section. Click one and the camera flies you there.'],
   squad: ['The pitch · 4-3-3', 'Eleven projects line up as a starting XI. Click any player.'],
   player: ['Player cam', 'Each project is a player. “Pass to” sends the ball, and the camera, to the next one.'],
+  move: ['The Move', 'A project, played out as four passes and a goal.'],
   goal: ['Final third', 'The striker shoots. Watch the net.'],
   skills: ['West big screen', 'The toolkit, shown as match stats.'],
   about: ["Players' tunnel", 'Where every match starts. Profile and education.'],
@@ -283,6 +287,7 @@ if (stadium) { stadium.onStep = kick.update; stadium.wideShot = { ...VIEWS.stadi
 const desk = createDesk({ scout });
 const tickets = createTickets({ onChoose: (pass) => { renderPlan(); navigate(pass.plan[0][0]); } });
 createTrophies();
+const demo = createDemo({ stadium, audio, frame, mobile, reduced, onGoal: (p) => { scout.scout(p.no, squad.length); scout.award('move'); } });
 const reel = createReel({ audio, onFinish: () => scout.award('highlights') });
 $('#ticketBtn').addEventListener('click', () => tickets.open());
 document.addEventListener('click', (e) => {
@@ -295,15 +300,17 @@ function parse() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const v = parts[0] || 'home';
   if (v === 'squad' && parts[1] && byNo[parts[1]] !== undefined) return { view: 'player', i: byNo[parts[1]] };
+  if (v === 'move') return { view: 'move', i: byNo[parts[1]] ?? squad.findIndex((p) => p.captain) };
   if (v === 'bench' && parts[1]) return { view: 'bench', i: -1, slug: parts[1] };
   return { view: VIEWS[v] ? v : 'home', i: -1 };
 }
 
-function hrefFor(r) { return r.view === 'player' ? `#/squad/${squad[r.i].no}` : r.view === 'home' ? '#/' : `#/${r.view}`; }
+function hrefFor(r) { return r.view === 'move' ? `#/move/${squad[r.i].no}` : r.view === 'player' ? `#/squad/${squad[r.i].no}` : r.view === 'home' ? '#/' : `#/${r.view}`; }
 
 async function go(route) {
   const prev = current;
   current = route;
+  if (route.view === 'home') markView('orbit');
   const cfg = VIEWS[route.view];
   document.body.dataset.view = route.view;
   document.title = route.view === 'home' ? 'Swayam Panchal · Data Science & AI'
@@ -330,12 +337,13 @@ async function go(route) {
   if (visitor.visit(route.slug ? `#/bench/${route.slug}` : hrefFor(route))) scout.award('route');
   renderPlan();
 
-  showScene(route.view);
+  if (route.view !== 'move') demo.stop(); else demo.start(route.i);
+  if (route.view !== 'move') showScene(route.view);
   if (!stadium) return;
   // cinematic dressing for the move: stinger wipe between worlds, letterbox for every flight
-  const crossing = prev.view && ((prev.view === 'home') !== (route.view === 'home') || ['goal', 'penalty', 'kickabout'].includes(route.view));
+  const crossing = prev.view && ((prev.view === 'home') !== (route.view === 'home') || ['goal', 'penalty', 'kickabout', 'move'].includes(route.view));
   if (crossing && !reduced) stinger();
-  if (prev.view && !reduced) {
+  if (prev.view && !reduced && route.view !== 'move') {
     $('#lbText').textContent = `CAM ${String(sceneNo).padStart(2, '0')} → ${(SCENES[route.view] || [''])[0].toUpperCase()}`;
     $('#lbSub').textContent = route.view === 'player' ? `#${squad[route.i].no} ${squad[route.i].title} · ${squad[route.i].posName}` : (SCENES[route.view] || ['', ''])[1];
     document.body.classList.add('in-flight');
@@ -345,14 +353,14 @@ async function go(route) {
   if (route.view === 'stadium' && !firstEntry) { firstEntry = true; setTimeout(() => stadium.launchFireworks(9), 1400); }
   matchday.stopCamera();
   if (route.view !== 'kickabout') kick.stop();
-  stadium.match.auto = !['goal', 'penalty', 'kickabout'].includes(route.view);
-  stadium.setMarkers(!['goal', 'penalty', 'kickabout'].includes(route.view));
+  stadium.match.auto = !['goal', 'penalty', 'kickabout', 'move'].includes(route.view);
+  stadium.setMarkers(!['goal', 'penalty', 'kickabout', 'move'].includes(route.view));
   stadium.showTrophy(route.view === 'honours');
   stadium.setActivePlayer(route.view === 'player' ? route.i : -1);
   const isCaptain = route.view === 'player' && squad[route.i].captain;
   stadium.spotlight(isCaptain ? squad[route.i].at : null);
   if (isCaptain && !(prev.view === 'player' && prev.i === route.i)) setTimeout(() => stadium.launchFireworks(8, ['#f3c75a', '#7fd4ff', '#ffffff']), 1600);
-  if (route.view === 'player') stadium.drawScreen('player', squad[route.i]);
+  if (['player', 'move'].includes(route.view)) stadium.drawScreen('player', squad[route.i]);
   else stadium.drawScreen(route.view === 'skills' ? 'skills' : route.view === 'resume' ? 'resume' : 'board');
   const [a, b, chase] = isCaptain ? ['#f3c75a', '#7fd4ff', 1] : cfg.shell;
   stadium.setShell(a, b, chase);
@@ -368,7 +376,7 @@ async function go(route) {
     }
     scout.scout(squad[route.i].no, squad.length);
     if (squad[route.i].captain) scout.award('captain');
-  } else if (route.view !== 'goal' && prev.view === 'goal') {
+  } else if (route.view !== 'move' && ['goal', 'move'].includes(prev.view)) {
     stadium.giveBall(0);
   }
   if (route.view !== 'player') scout.streak = 0;
@@ -379,6 +387,7 @@ async function go(route) {
   if (route.view === 'skills') scout.award('analyst');
   if (route.view === 'resume') scout.award('cv');
 
+  if (route.view === 'move') { document.body.classList.remove('in-flight'); return; } // the demo has its own cameras
   const shot = route.view === 'player' ? playerShot(route.i) : cfg.shot();
   busy = true;
   const flight = stadium.flyTo({ ...shot, fov: cfg.fov, orbit: reduced ? 0 : cfg.orbit || 0, duration: reduced ? 0.6 : undefined });
@@ -434,7 +443,8 @@ function navigate(href) {
   if (href === location.hash || (href === '#/' && !location.hash)) { go(parse()); return; }
   location.hash = href;
 }
-window.addEventListener('hashchange', () => go(parse()));
+// a link followed while the loader is up is picked up when it finishes
+window.addEventListener('hashchange', () => { if (document.body.classList.contains('ready')) go(parse()); });
 
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-link]');
@@ -443,6 +453,7 @@ document.addEventListener('click', (e) => {
   navigate(a.getAttribute('href'));
 });
 $('#backBtn').addEventListener('click', zoomOut);
+$('#moveExit').addEventListener('click', zoomOut);
 $('.menu-btn').addEventListener('click', () => {
   const open = document.body.classList.toggle('menu-open');
   $('.menu-btn').setAttribute('aria-expanded', String(open));
@@ -476,7 +487,7 @@ $('#soundBtn').addEventListener('click', () => {
 
 // day / night
 function setTime(mode, animate = true) {
-  document.body.classList.toggle('is-day', mode !== 'night');
+  document.body.classList.toggle('is-day', mode === 'day' || mode === 'dusk');
   document.body.dataset.time = mode;
   $$('.timectl [data-time]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.time === mode)));
   stadium?.setTime(mode, animate ? 2.6 : 0.01);
@@ -497,9 +508,24 @@ $$('.timectl [data-time]').forEach((b) => b.addEventListener('click', () => {
 }));
 $('#rainBtn').addEventListener('click', () => setRain(!document.body.classList.contains('is-rain')));
 try {
-  setTime(localStorage.getItem('sdp42fc.time') || (localStorage.getItem('sdp42fc.day') === '1' ? 'day' : 'night'), false);
+  setTime(localStorage.getItem('sdp42fc.time') || (localStorage.getItem('sdp42fc.day') === '1' ? 'day' : 'blue'), false);
   if (localStorage.getItem('sdp42fc.rain') === '1') setRain(true, false);
-} catch { setTime('night', false); }
+} catch { setTime('blue', false); }
+
+// views of the campus from the opening screen. The long lens is what stacks the skyline behind the ground.
+const OUTSIDE = {
+  tele:  { shot: () => frame([-40, 95, -1250], [0, mobile ? 62 : 44, 0], 'right', 0.24), fov: 17 },
+  hills: { shot: () => frame([300, 70, 820], [0, mobile ? 52 : 36, 0], 'right', 0.24), fov: 18 },
+  canal: { shot: () => frame([-287, 1.6, 132], [-190, mobile ? 24 : 17, -20], 'right', 0.2), fov: 54 },
+  walk:  { shot: () => frame([-120, 2.6, -168], [-20, mobile ? 40 : 28, -70], 'right', 0.2), fov: 58 },
+  air:   { shot: () => frame([-330, 230, -260], [-10, mobile ? 30 : 5, 30], 'right', 0.24), fov: 46 },
+};
+const viewButtons = $$('#viewRow [data-out]'), markView = (n) => viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.out === n)));
+viewButtons.forEach((b) => b.addEventListener('click', () => {
+  if (!stadium) return;
+  const n = b.dataset.out, v = OUTSIDE[n]; markView(n); audio.whoosh(2.2); scout.award('director');
+  stadium.flyTo(v ? { ...v.shot(), fov: v.fov, orbit: 0, lift: 150, duration: reduced ? 0.6 : 3.2 } : { ...VIEWS.home.shot(), fov: VIEWS.home.fov, orbit: reduced ? 0 : VIEWS.home.orbit, lift: 150, duration: reduced ? 0.6 : 3.2 });
+}));
 
 $('#waveBtn').addEventListener('click', () => {
   stadium?.startWave();
@@ -571,6 +597,7 @@ $('#penAgain').addEventListener('click', () => { stadium.penaltyReset(); startSh
 
 
 function zoomOut() {
+  if (current.view === 'move') { navigate(`#/squad/${squad[current.i].no}`); return; }
   const p = VIEWS[current.view]?.parent;
   if (p) navigate(hrefFor({ view: p }));
 }
@@ -605,6 +632,11 @@ window.addEventListener('keydown', (e) => {
     if (document.body.classList.contains('menu-open')) { document.body.classList.remove('menu-open'); $('.menu-btn').setAttribute('aria-expanded', 'false'); }
     else if (cabinet.classList.contains('open')) openCab(false);
     else zoomOut();
+  }
+  if (current.view === 'move') {
+    if (e.key === ' ' && !e.target.closest('button, a')) { e.preventDefault(); demo.toggle(); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); demo.next(); }
+    return;
   }
   if (e.key === ' ' && current.view === 'penalty') { e.preventDefault(); shootPenalty(); }
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { if (storyStep(1)) e.preventDefault(); }

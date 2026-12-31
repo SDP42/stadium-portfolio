@@ -271,3 +271,37 @@ body[data-view='kickabout'] .hud, body[data-view='kickabout'] .scene-card { disp
   .cam-row button { flex: none; }
   .view-penalty .pen-hud { top: 122px; }
 }
+
+/* The Move: project demos on the pitch */
+.move-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 24; pointer-events: none; }
+.move-bar { position: fixed; z-index: 31; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: min(760px, calc(100vw - 24px)); padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--glass-strong); border: 1px solid var(--line); }
+.move-bar[hidden], .move-end[hidden] { display: none; }
+.move-bar b { font: 700 15px var(--display); white-space: nowrap; }
+.move-bar button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .25); font: 600 14px var(--display); cursor: pointer; }
+.move-bar button:hover { background: #fff; color: var(--bg); }
+.move-segs { flex: 1; display: flex; gap: 4px; margin: 0 8px; }
+.move-segs i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.move-segs i b { display: block; height: 100%; background: var(--lime); transform: scaleX(0); transform-origin: left; }
+.move-tag { display: none; font: 700 13px var(--display); color: #ff8d90; }
+.move-rec .move-tag { display: block; }
+.move-rec #moveNext { display: none; }
+.move-end { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 120px var(--gutter) 36px; background: linear-gradient(transparent, rgba(4, 8, 16, .94) 45%); }
+.move-end p { margin: 0; color: var(--lime); font-size: 14px; }
+.move-end h2 { margin: 6px 0 18px; font: 900 clamp(48px, 9vw, 120px)/1 var(--display); }
+.move-end h2 span { display: block; margin-top: 10px; font: 500 clamp(17px, 2vw, 26px)/1.35 var(--display); color: #dbe3ee; }
+.move-links { display: flex; flex-wrap: wrap; gap: 10px; }
+body[data-view='move'] :is(.topbar, .crumbs, .hud, .ticker, .bottombar, .scene-card, .hotspots, .plan-next, .letterbox) { display: none; }
+@media (max-width: 820px) {
+  .move-bar { bottom: 12px; padding-left: 12px; flex-wrap: wrap; }
+  .move-bar > b { display: none; }
+  .move-segs { flex: 1 0 100%; margin: 2px 4px 4px 0; }
+  .move-bar button { flex: 1; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.btn-lime { background: var(--sky); color: #05101e; }
+.btn-lime:hover { background: #fff; }
+body[data-view='move'] footer { display: none; }
+body[data-view='move'] .toasts { top: 20px; opacity: .0; }
+body[data-view='move']:has(.move-end:not([hidden])) .toasts { opacity: 1; }
+@media (max-width: 820px) { body[data-view='home'] .scene-card { display: none; } }
+@media (max-width: 480px) { .topbar .timectl button { min-width: 0; width: 30px; padding: 0; } .topbar .menu-btn { flex: none; } }

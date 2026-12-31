@@ -31,6 +31,7 @@ export const BADGES = [
   { id: 'shortlist', icon: '⭐', name: 'On the shortlist', hint: 'Star a project' },
   { id: 'headtohead', icon: '⚖️', name: 'Head to head', hint: 'Compare two starters' },
   { id: 'highlights', icon: '🎬', name: 'Full ninety', hint: 'Watch the highlights to the end' },
+  { id: 'move', icon: '⚽', name: 'Read the game', hint: 'Watch a project play to the goal' },
   { id: 'director', icon: '🎥', name: 'In the gallery', hint: 'Switch to a match camera' },
   { id: 'photo', icon: '📸', name: 'I was there', hint: 'Take a matchday photo' },
   { id: 'kickabout', icon: '👟', name: 'Off the bench', hint: 'Score in the kickabout' },
